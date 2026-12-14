@@ -344,8 +344,11 @@
       wrap.appendChild(box);
     });
 
-    wrap.appendChild(U.el('p', { class: 'muted small', text:
-      'לחיצה ארוכה על ישות וגרירה משנה את סדר התצוגה בתוך הקבוצה.' }));
+    /* רמז, לא כיתוב קבוע: מוצג עד שהמחווה נעשתה פעם אחת */
+    if (!S.get(C.K.reorderHintSeen)) {
+      wrap.appendChild(U.el('p', { class: 'muted small hint', text:
+        'לחיצה ארוכה על ישות וגרירה משנה את סדר התצוגה בתוך הקבוצה.' }));
+    }
 
     return wrap;
   };
@@ -419,7 +422,10 @@
       wrote++;
       return DB.saveEntity(e);
     })).then(function () {
-      if (wrote) UI.toast('הסדר נשמר');
+      if (wrote) {
+        UI.toast('הסדר נשמר');
+        S.set(C.K.reorderHintSeen, true);
+      }
       return Screens.reload();
     });
   };
@@ -470,8 +476,8 @@
       onDrop: function (els) { Screens.saveDocOrder(els); }
     });
     wrap.appendChild(dbox);
-    if (mine.length > 1) {
-      wrap.appendChild(U.el('p', { class: 'muted small', text:
+    if (mine.length > 1 && !S.get(C.K.reorderHintSeen)) {
+      wrap.appendChild(U.el('p', { class: 'muted small hint', text:
         'לחיצה ארוכה על מסמך וגרירה משנה את סדר התצוגה.' }));
     }
 
@@ -518,10 +524,22 @@
       wrote++;
       return DB.saveDoc(doc, []);
     })).then(function () {
-      if (wrote) UI.toast('הסדר נשמר');
+      if (wrote) {
+        UI.toast('הסדר נשמר');
+        S.set(C.K.reorderHintSeen, true);
+      }
       return Screens.reload();
     });
   };
+
+  /* שורת המשנה אינה חוזרת על הכותרת. כשהכותרת היא שם הסוג, מה שחסר
+     לעין הוא התוקף; כשהכותרת אחרת — הסוג הוא מה שמסביר אותה. */
+  function docSub(doc) {
+    var label = DT.label(doc.typeKey);
+    if (doc.title && doc.title.indexOf(label) === -1) return label;
+    if (doc.expiryDate) return 'בתוקף עד ' + KINDS.get('date').format(doc.expiryDate);
+    return DT.hasExpiry(doc.typeKey) ? 'ללא תאריך תפוגה' : label;
+  }
 
   Screens.docTypeCard = function (doc, faded) {
     var days = doc.expiryDate ? E.daysLeft(doc.expiryDate) : null;
@@ -539,7 +557,7 @@
         : U.el('span', { class: 'card-ic' }, U.icon(DT.icon(doc.typeKey), 22)),
       U.el('span', { class: 'card-b' }, [
         U.el('span', { class: 'card-t', text: doc.title }),
-        U.el('span', { class: 'card-s', text: DT.label(doc.typeKey) })
+        U.el('span', { class: 'card-s', text: docSub(doc) })
       ]),
       (bucket && !faded) ? UI.chip(bucket, E.label(days, doc.expiryDate)) : null,
       faded ? U.el('span', { class: 'chip ok', text: 'גרסה קודמת' }) : null,
@@ -1113,7 +1131,9 @@
           { x: first.focusX, y: first.focusY, z: first.focusZ });
       });
     } else {
-      headCard.appendChild(U.el('div', { class: 'anchor-none' }));
+      /* בלי קובץ — הסוג הוא הפנים של המסמך, ולא פס ריק */
+      headCard.appendChild(U.el('div', { class: 'anchor-none anchor-type' },
+        U.el('span', { class: 'anchor-ic' }, U.icon(DT.icon(doc.typeKey), 30))));
     }
 
     /* מסמך שהקובץ שלו מגיע ממקור מקושר — DEC-47. אומר את זה פעם אחת,

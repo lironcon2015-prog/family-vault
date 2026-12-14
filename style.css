@@ -36,9 +36,10 @@
   --exp-d30-fg:  #A05A00;  --exp-d30-bg:  #FDF1E2;
   --exp-d90-fg:  #7A6320;  --exp-d90-bg:  #FAF4E2;
 
-  --shadow: 0 2px 14px rgba(18, 19, 24, .055);
+  /* שתי שכבות: קו מגע דק ועננה רכה. צל אחד מפוזר נראה כמו כרטיס מודפס */
+  --shadow: 0 1px 2px rgba(18, 19, 24, .05), 0 6px 20px rgba(18, 19, 24, .05);
 
-  --r-card:  24px;
+  --r-card:  22px;
   --r-sheet: 28px;
   --r-row:   14px;
   --r-btn:   16px;
@@ -118,31 +119,36 @@ button { font: inherit; color: inherit; }
 body.locked .app { padding: 0; }
 
 /* ============ טיפוגרפיה ============ */
-.scr-title { font-size: 22px; font-weight: 600; }
+.scr-title { font-size: 26px; font-weight: 700; letter-spacing: -.03em; }
 .scr-head { display: flex; align-items: center; gap: 8px; padding: 10px 0 14px; }
 .scr-head .scr-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scr-actions { display: flex; gap: 4px; }
-.bucket-h { font-size: 13px; color: var(--ink-2); font-weight: 500; margin: 18px 2px 8px; }
+.bucket-h { font-size: 15px; color: var(--ink); font-weight: 700; margin: 22px 2px 10px; }
 .muted { color: var(--ink-2); }
 .small { font-size: 13px; }
-.sect-h { font-size: 13px; color: var(--ink-2); font-weight: 500; margin: 20px 2px 8px; }
+.sect-h { font-size: 15px; color: var(--ink); font-weight: 700; margin: 24px 2px 10px; }
 
 /* ============ כרטיס ============ */
 .card {
   display: flex; align-items: center; gap: 12px; width: 100%;
   background: var(--surface); border: 0; border-radius: var(--r-card);
-  box-shadow: var(--shadow); padding: 14px; text-align: start; cursor: pointer;
+  box-shadow: var(--shadow); padding: 14px 16px; text-align: start; cursor: pointer;
   transition: transform var(--dur-fast) var(--ease);
 }
 .card + .card { margin-top: 10px; }
 .card:active { transform: scale(.97); }
 .card-b { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.card-t { font-size: 15px; font-weight: 600; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card-s { font-size: 13px; color: var(--ink-2); margin-top: 2px; }
+.card-t { font-size: 16px; font-weight: 650; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-s { font-size: 13.5px; color: var(--ink-3); margin-top: 1px; }
 .card-go { flex: none; color: var(--ink-3); display: grid; place-items: center; }
 .egroup, .dgroup { display: flex; flex-direction: column; }
 .egroup .card + .card, .dgroup .card + .card { margin-top: 10px; }
-.card-grip { flex: none; color: var(--ink-3); display: grid; place-items: center; opacity: .4; }
+/* הידית מופיעה רק כשהמחווה פעילה — ידית קבועה על כל שורה היא רעש */
+.card-grip {
+  flex: none; color: var(--ink-3); display: grid; place-items: center;
+  opacity: 0; width: 0; overflow: hidden;
+  transition: opacity var(--dur-base) var(--ease), width var(--dur-base) var(--ease);
+}
 
 /* לחיצה ארוכה על כרטיס היא מחווה של האפליקציה, ולכן המערכת לא מקבלת
    אותה: בלי שתי השורות האלה iOS מקפיץ בועת בחירה ומבטל את הגרירה. */
@@ -152,7 +158,7 @@ body.locked .app { padding: 0; }
   -webkit-user-select: none;
 }
 .egroup.reordering, .dgroup.reordering { touch-action: none; }
-.egroup.reordering .card-grip, .dgroup.reordering .card-grip { opacity: 1; }
+.egroup.reordering .card-grip, .dgroup.reordering .card-grip { opacity: 1; width: 18px; }
 
 /* ההמתנה נראית. בלי זה יש 320ms של שום דבר ואז קפיצה, וזה נקרא כתקלה
    ולא כמחווה — האצבע לא יודעת אם המכשיר בכלל שם לב אליה. */
@@ -160,7 +166,7 @@ body.locked .app { padding: 0; }
   transform: scale(.96);
   transition: transform 320ms var(--ease);
 }
-.egroup .card.pressing .card-grip, .dgroup .card.pressing .card-grip { opacity: 1; }
+.egroup .card.pressing .card-grip, .dgroup .card.pressing .card-grip { opacity: 1; width: 18px; }
 
 /* השכנים מחליקים אל מקומם החדש. ה-transform עצמו נכתב מ-FLIP ב-ui.js;
    מה שיושב כאן הוא רק משך המעבר. */
@@ -183,7 +189,7 @@ body.locked .app { padding: 0; }
 /* הנחיתה — הכרטיס מחליק אל המשבצת במקום להיתלש אליה */
 .card.landing { transition: transform 200ms var(--ease), box-shadow 200ms var(--ease); }
 .card-old { opacity: .72; }
-.card-ic { flex: none; width: 40px; height: 40px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink-2); display: grid; place-items: center; }
+.card-ic { flex: none; width: 44px; height: 44px; border-radius: 14px; background: var(--accent-soft); color: var(--accent-strong); display: grid; place-items: center; }
 
 .av {
   flex: none; width: 40px; height: 40px; border-radius: var(--r-pill);
@@ -229,7 +235,7 @@ body.locked .app { padding: 0; }
 }
 .scr-home > *:not(.home-field) { position: relative; z-index: 1; }
 
-.mast { display: flex; align-items: center; gap: 11px; padding: 16px 0 0; }
+.mast { display: flex; align-items: center; gap: 12px; padding: 18px 0 0; }
 .mast-tile {
   flex: none; width: 44px; height: 44px; border-radius: 15px;
   background: linear-gradient(148deg, var(--accent) 0%, var(--accent-strong) 100%);
@@ -238,12 +244,12 @@ body.locked .app { padding: 0; }
 }
 .mast-b { flex: 1; min-width: 0; }
 .mast-t {
-  font-size: 21px; font-weight: 700; letter-spacing: -.032em; line-height: 1.2;
+  font-size: 27px; font-weight: 800; letter-spacing: -.035em; line-height: 1.15;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .mast-s {
   display: flex; align-items: center; gap: 6px; margin-top: 1px;
-  font-size: 12.5px; font-weight: 500; color: var(--accent-strong);
+  font-size: 14px; font-weight: 500; color: var(--accent-strong);
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .mast-s .quiet { opacity: .66; font-weight: 400; }
@@ -255,8 +261,8 @@ body.locked .app { padding: 0; }
 .mast-flag i { width: 6px; height: 6px; border-radius: var(--r-pill); background: currentColor; }
 .mast .iconbtn { color: var(--accent-strong); }
 
-.grp-h { display: flex; align-items: center; gap: 9px; margin: 26px 2px 12px; }
-.grp-h b { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.grp-h { display: flex; align-items: center; gap: 8px; margin: 28px 2px 12px; }
+.grp-h b { font-size: 17px; font-weight: 700; color: var(--ink); letter-spacing: -.015em; }
 .grp-h em {
   font-style: normal; font-size: 11px; font-weight: 700; line-height: 1;
   padding: 4px 8px; border-radius: var(--r-pill);
@@ -275,30 +281,25 @@ body.locked .app { padding: 0; }
 
 /* זכוכית: השדה נראה דרך האריח במקום להיחסם בו */
 .egroup.rail .ptile {
-  flex: none; width: 106px; display: block; text-align: center;
-  padding: 12px 10px 14px; border-radius: var(--r-card);
-  background: rgba(255, 255, 255, .62);
-  -webkit-backdrop-filter: blur(16px) saturate(1.5);
-  backdrop-filter: blur(16px) saturate(1.5);
-  border: 1px solid rgba(255, 255, 255, .78);
-  box-shadow: 0 6px 18px rgba(18, 19, 24, .07);
-}
-@supports not (backdrop-filter: blur(2px)) {
-  .egroup.rail .ptile { background: rgba(255, 255, 255, .93); }
+  flex: none; width: 84px; display: block; text-align: center;
+  padding: 4px 0 2px; border-radius: var(--r-row);
+  background: transparent; border: 0; box-shadow: none;
 }
 .egroup.rail .ptile .av {
   margin: 0 auto;
-  box-shadow: 0 0 0 2.5px var(--surface), var(--ring), 0 3px 10px rgba(18, 19, 24, .14);
+  width: 68px; height: 68px; font-size: 26px;
+  box-shadow: 0 0 0 3px var(--bg), var(--ring), 0 6px 16px rgba(18, 19, 24, .16);
 }
-.egroup.rail .ptile .card-b { margin-top: 11px; align-items: center; }
-.egroup.rail .ptile .card-t { font-size: 13.5px; }
-.egroup.rail .ptile .card-s { font-size: 11.5px; color: var(--ink-3); margin-top: 2px; }
+.egroup.rail .ptile .card-b { margin-top: 10px; align-items: center; }
+.egroup.rail .ptile .card-t { font-size: 14.5px; font-weight: 600; max-width: 100%; }
+.egroup.rail .ptile .card-s { font-size: 12px; color: var(--ink-3); margin-top: 3px; }
 .egroup.rail .ptile .chip { display: inline-block; font-size: 11.5px; padding: 3px 9px; }
 
 .ptile-add {
-  flex: none; width: 106px; border-radius: var(--r-card);
-  background: transparent; color: var(--accent);
-  border: 1.5px dashed var(--accent-soft);
+  flex: none; width: 68px; height: 68px; margin: 4px 8px 0; align-self: flex-start;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, .55); color: var(--accent);
+  border: 1.5px dashed var(--tint-1);
   display: grid; place-items: center; cursor: pointer;
   transition: transform var(--dur-fast) var(--ease);
 }
@@ -312,16 +313,21 @@ body.locked .app { padding: 0; }
 .egroup.board .card + .card { margin-top: 0; }
 .egroup.board .atile {
   display: block; padding: 0; overflow: hidden;
-  border-radius: var(--r-card); box-shadow: 0 4px 18px rgba(18, 19, 24, .07);
+  border-radius: var(--r-card); box-shadow: var(--shadow);
 }
 .atile-img { position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; }
 .atile-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.av-blank { display: grid; place-items: center; width: 100%; height: 100%; color: rgba(255, 255, 255, .82); }
+/* בלי תמונה: צבע הישות עם אור עליון ועומק תחתון, ואייקון בגודל של נושא */
+.av-blank {
+  display: grid; place-items: center; width: 100%; height: 100%; color: rgba(255, 255, 255, .9);
+  background-image: linear-gradient(160deg, rgba(255, 255, 255, .2) 0%, rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, .22) 100%);
+}
+.atile-img .av-blank .ic { width: 46px; height: 46px; stroke-width: 1.5; }
 /* התווית והצ׳יפ יושבים על התמונה, ולכן יש להם רקע מטושטש וצעיף ולא ריבוע */
 .atile-k {
   position: absolute; top: 9px; inset-inline-start: 10px;
-  font-size: 10.5px; font-weight: 700; letter-spacing: .09em;
-  padding: 3px 8px; border-radius: var(--r-pill);
+  font-size: 11.5px; font-weight: 600;
+  padding: 3px 9px; border-radius: var(--r-pill);
   background: rgba(255, 255, 255, .74); color: var(--ink-2);
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
 }
@@ -331,15 +337,15 @@ body.locked .app { padding: 0; }
 }
 .atile-c { position: absolute; bottom: 8px; inset-inline-end: 9px; }
 .egroup.board .atile .card-b { padding: 11px 14px 14px; }
-.egroup.board .atile .card-t { font-size: 15.5px; letter-spacing: -.012em; }
+.egroup.board .atile .card-t { font-size: 16.5px; font-weight: 700; letter-spacing: -.015em; }
 .egroup.board .atile .card-s {
-  font-size: 12px; color: var(--ink-3); margin-top: 1px;
+  font-size: 13px; color: var(--ink-3); margin-top: 2px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
 /* ============ צ׳יפ ============ */
 .chip {
-  font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: var(--r-pill);
+  font-size: 12.5px; font-weight: 600; padding: 4px 10px; border-radius: var(--r-pill);
   white-space: nowrap; font-variant-numeric: tabular-nums; flex: none;
 }
 .chip.past { background: var(--exp-past-bg); color: var(--exp-past-fg); }
@@ -455,9 +461,11 @@ body.dragging .empty { border-color: var(--accent); background: var(--accent-sof
 }
 .btn:active { transform: scale(.97); }
 .btn.wide { width: 100%; }
-.btn.ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+/* טונאלי ולא מסגרת: פעולה משנית נראית כמו כפתור ולא כמו שדה */
+.btn.ghost { background: var(--accent-soft); color: var(--accent-strong); border: 0; }
 .btn.danger { background: var(--exp-past-fg); color: #fff; }
-.btn.ghost.danger { background: transparent; color: var(--exp-past-fg); border-color: var(--exp-past-fg); }
+/* פעולה הרסנית היא טקסט — היא לא אמורה להתחרות בפעולה הראשית */
+.btn.ghost.danger { background: transparent; color: var(--exp-past-fg); font-weight: 600; }
 
 .iconbtn {
   flex: none; width: 44px; height: 44px; border: 0; border-radius: var(--r-pill);
@@ -482,13 +490,24 @@ body.dragging .empty { border-color: var(--accent); background: var(--accent-sof
 .anchor-pdf .pdf-page { border-radius: 0; box-shadow: none; }
 .anchor-pdf .empty { margin: 0; border: 0; }
 .anchor-none { height: 4px; background: var(--accent-soft); }
+.anchor-none.anchor-type {
+  height: auto; aspect-ratio: 16 / 7; display: grid; place-items: center;
+  background:
+    radial-gradient(90% 120% at 85% 0%, var(--tint-1), transparent 62%),
+    linear-gradient(180deg, var(--accent-soft), var(--surface));
+}
+.anchor-ic {
+  width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center;
+  background: var(--surface); color: var(--accent-strong);
+  box-shadow: 0 8px 22px var(--glow);
+}
 .doc-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px; }
 
 .notes { background: var(--surface); border-radius: var(--r-card); box-shadow: var(--shadow); padding: 14px; margin-top: 12px; white-space: pre-wrap; }
-.notes-l { font-size: 13px; color: var(--ink-2); margin-bottom: 4px; }
+.notes-l { font-size: 13.5px; color: var(--ink-2); font-weight: 600; margin-bottom: 4px; }
 
 .files, .staged { background: var(--surface); border-radius: var(--r-card); box-shadow: var(--shadow); padding: 12px 14px; margin-top: 12px; }
-.files-h { font-size: 13px; color: var(--ink-2); font-weight: 500; margin-bottom: 6px; }
+.files-h { font-size: 13.5px; color: var(--ink-2); font-weight: 600; margin-bottom: 6px; }
 .file-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); cursor: pointer; color: var(--ink-2); }
 .file-row:last-of-type { border-bottom: 0; }
 .file-n { flex: 1; min-width: 0; color: var(--ink); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -626,7 +645,7 @@ select.f-i { appearance: none; background-image: none; }
 body.locked .nav, body.locked .fab { display: none; }
 .nav-i {
   flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  background: transparent; border: 0; font-size: 10.5px; color: var(--ink-3); cursor: pointer;
+  background: transparent; border: 0; font-size: 11px; font-weight: 500; color: var(--ink-3); cursor: pointer;
   transition: transform var(--dur-fast) var(--ease);
 }
 .nav-i:active { transform: scale(.97); }
@@ -636,7 +655,7 @@ body.locked .nav, body.locked .fab { display: none; }
   border-radius: var(--r-pill); background: transparent;
   transition: background var(--dur-base) var(--ease);
 }
-.nav-i.on { color: var(--accent); }
+.nav-i.on { color: var(--accent-strong); font-weight: 700; }
 .nav-i.on i { background: var(--accent-soft); }
 .nav-gap { flex: 1; }
 
@@ -942,3 +961,5 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; gap:
 .diff-l { font-size: 12px; color: var(--ink-2); }
 .diff-v s { color: var(--ink-3); }
 #doc-renew { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; }
+
+.hint { margin-top: 14px; text-align: center; color: var(--ink-3); }

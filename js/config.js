@@ -98,7 +98,8 @@
       recentFields: 'recentFields',
       lastNoticeDay: 'lastNoticeDay',
       lastNoticeSig: 'lastNoticeSig',
-      linkCache: 'linkCache'
+      linkCache: 'linkCache',
+      reorderHintSeen: 'reorderHintSeen'
     },
 
     /* המפתחות היחידים שממורים ל-localStorage — SPEC §3.5 */
