@@ -910,3 +910,35 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; gap:
   background: var(--surface); color: var(--ink-3); display: grid; place-items: center;
 }
 .dcard .th { margin-block: -4px; }
+
+/* ---------- עדכון של מסמך קיים — SPEC §6.6 ---------- */
+.vpick { margin: 18px 0 4px; }
+.vpick:empty { display: none; }
+.vpick-g { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.vpick-o {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  padding: 11px 14px; border-radius: var(--r-row); border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); font: inherit; text-align: start;
+  cursor: pointer; transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+.vpick-o:active { transform: scale(.985); }
+.vpick-o[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.vpick-dot {
+  width: 18px; height: 18px; flex: none; border-radius: var(--r-pill);
+  border: 2px solid var(--ink-3); box-sizing: border-box;
+}
+.vpick-o[aria-checked="true"] .vpick-dot { border: 5px solid var(--accent); }
+.vpick-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.vpick-s { font-size: 12px; color: var(--ink-2); }
+.vpick p { margin: 8px 2px 0; }
+
+/* שדה שהושלם מהגרסה הקודמת — נראה, ונעלם עם הקלדה ראשונה */
+.f-i.f-carried { background: var(--accent-soft); border-color: var(--tint-1); }
+
+.diff-box { flex-direction: column; align-items: stretch; gap: 10px; }
+.diff-h { font-weight: 600; }
+.diff { display: flex; flex-direction: column; gap: 6px; }
+.diff-r { display: flex; flex-direction: column; gap: 1px; font-size: 14px; }
+.diff-l { font-size: 12px; color: var(--ink-2); }
+.diff-v s { color: var(--ink-3); }
+#doc-renew { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; }

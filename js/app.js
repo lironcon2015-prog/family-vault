@@ -11,7 +11,9 @@
     proposal: null,
     pendingEntityId: null,
     pendingSource: 'upload',
-    pendingMode: 'plain'
+    pendingMode: 'plain',
+    /* {id, entityId, typeKey} — הקובץ שנבחר הוא גרסה מעודכנת של המסמך הזה */
+    pendingVersionOf: null
   };
 
   var root, nav, fileInput, locked = false;
@@ -210,13 +212,17 @@
 
       App.staged = r.files;
       App.proposal = null;
-      App.pendingEntityId = App.entityContext();
+      /* גרסה מעודכנת מכרטיס המסמך: השיוך והסוג ידועים, ולא נגזרים מהמסך */
+      if (mode !== 'version') App.pendingVersionOf = null;
+      App.pendingEntityId = App.pendingVersionOf
+        ? App.pendingVersionOf.entityId : App.entityContext();
       var converted = r.files.filter(function (f) { return f.converted; })[0];
       if (converted) UI.toast('הומר · ' + Files.label(converted));
 
       /* MRZ צריך תמונה; ג׳מיני מקבל גם PDF */
       var image = r.files.filter(function (f) { return f.mime !== 'application/pdf'; })[0];
-      if (mode === 'mrz') {
+      var vType = App.pendingVersionOf && window.DOC_TYPES.get(App.pendingVersionOf.typeKey);
+      if (mode === 'mrz' || (vType && vType.parse === 'mrz')) {
         if (!image) return openForm();
         return runMrz(image).then(openForm);
       }
@@ -366,6 +372,7 @@
     }
     App.staged = [];
     App.proposal = null;
+    App.pendingVersionOf = null;
     App.pendingEntityId = App.entityContext();
     runGemini({ text: text.trim() }).then(openForm);
     return true;

@@ -448,7 +448,7 @@ const ver = await page.evaluate(async () => {
   await DB.saveDoc(oldDoc, []);
   const docs = await DB.listDocs();
 
-  const fresh = mk('v-new', '2026-12-31', '8452103');
+  const fresh = mk('v-new', '2029-12-31', '8452103');
   fresh.updatedAt = U.now();
   const plan = V.plan(fresh, docs);
   await DB.supersede(fresh, plan.supersede, []);
@@ -1338,7 +1338,7 @@ async function newDoc(typeLabel, plate, expiry) {
 }
 
 await newDoc('טסט', '8452103', '2025-03-01');
-await newDoc('טסט', '8452103', '2027-03-01');
+await newDoc('טסט', '8452103', '2029-03-01');
 t('אחרי השמירה, המסך מציג גרסאות קודמות',
   (await p2.locator('.files-h', { hasText: 'גרסאות קודמות' }).count()) === 1);
 
@@ -2007,6 +2007,162 @@ t('בורר קבצים מתוך ישות, כשהפרסינג נכשל, נשאר 
 t('וגם מסלול הצילום', (await viaPicker('צילום')) === 'b-car');
 
 await ctx3.close();
+
+/* ---------- גרסה מעודכנת: ההתאמה, הבחירה בטופס, וההשלמה ----------
+   הדיווח: "כשאני מעלה מסמך שאמור לעדכן מסמך קיים, המערכת לא מעדכנת
+   אותו כעדכני וגם לא את השדות החדשים". ארבעה שורשים, ובדיקה לכל אחד. */
+console.log('\n— גרסה מעודכנת —');
+const ctx4 = await browser.newContext({ viewport: { width: 420, height: 920 }, locale: 'he-IL' });
+const p4 = await ctx4.newPage();
+const errs4 = []; p4.on('pageerror', e => errs4.push(e.message));
+p4.on('console', m => { if (m.type() === 'error') errs4.push(m.text()); });
+await p4.goto(BASE);
+await p4.waitForSelector('.scr-title');
+
+const pure = await p4.evaluate(() => {
+  const V = window.Versions;
+  const F = o => Object.keys(o).map(k => ({ key: k, value: o[k] }));
+  const ins = (id, pol, insurer, exp, extra) => Object.assign({
+    id, entityId: 'e', typeKey: 'vehicle_insurance', deleted: 0,
+    fields: F({ policyNumber: pol, insurer }), expiryDate: exp, updatedAt: id
+  }, extra || {});
+  const a = ins('1', '111', 'הראל', '2025-01-01');
+  const out = {};
+  /* 1 · שם החברה נקרא אחרת */
+  out.spelling = V.plan(ins('2', '111', 'הראל חברה לביטוח בע"מ', '2026-01-01'), [a]).supersede.join();
+  /* 2 · המודל לא מצא תאריך תפוגה — זה אינו "ישן יותר" */
+  out.noExpiry = V.plan(ins('2', '111', 'הראל', null), [a]).supersede.join();
+  /* 3 · עריכה של גרסה קודמת, בלי שינוי תאריך, אינה יוצרת מעגל */
+  const x = ins('x', '111', 'הראל', '2027-01-01', { supersededBy: 'y' });
+  const y = ins('y', '111', 'הראל', '2027-01-01');
+  const editOld = V.plan(Object.assign({}, x, { updatedAt: 'z' }), [x, y]);
+  out.editOld = editOld.supersededBy + '|' + editOld.supersede.length;
+  /* ועריכה שהופכת אותה לעדכנית משחררת את המצביע שלה */
+  const promote = V.plan(Object.assign({}, x, { expiryDate: '2028-01-01' }), [x, y]);
+  out.promote = String(promote.related) + '|' + promote.supersededBy + '|' + promote.supersede.join();
+  /* 4 · חידוש שבו מספר הפוליסה התחלף: הצעה, וקישור מפורש */
+  const renewed = ins('r', '999', 'מנורה', '2027-06-01');
+  out.suggest = (V.suggest(renewed, [a]) || {}).id;
+  out.suggestOlder = V.suggest(ins('o', '999', 'מנורה', '2024-01-01'), [a]);
+  out.linked = V.plan(renewed, [a], '1').supersede.join();
+  out.separate = V.plan(ins('2', '111', 'הראל', '2026-01-01'), [a], false).supersede.length;
+  /* הגרסאות הקודמות נגזרות מהמצביעים, ולכן גם קישור ידני נראה בהן */
+  const a2 = Object.assign({}, a, { supersededBy: 'r' });
+  out.previous = V.previous(renewed, [a2, renewed]).map(d => d.id).join();
+  /* שני רכבים, אותה חברה, פוליסות שונות — לא אותו מסמך */
+  out.other = V.same(a, ins('q', '222', 'הראל', '2026-01-01'));
+  return out;
+});
+t('חברה שנקראה בשם ארוך יותר — אותו מסמך', pure.spelling === '1', pure.spelling);
+t('מסמך בלי תאריך תפוגה שנקרא — נעשה העדכני ולא נשמר בצד', pure.noExpiry === '1', pure.noExpiry);
+t('עריכת גרסה קודמת משאירה אותה קודמת ואינה יוצרת מעגל', pure.editOld === 'y|0', pure.editOld);
+t('עריכה שמאריכה את התוקף מקדמת אותה ומשחררת את המצביע',
+  pure.promote === 'true|null|y', pure.promote);
+t('חידוש עם מספר פוליסה חדש מוצע כעדכון של היחיד מסוגו', pure.suggest === '1', String(pure.suggest));
+t('אבל לא כשהתוקף שלו מוקדם יותר', pure.suggestOlder === null);
+t('קישור מפורש בטופס דוחק גם בלי שדות זהים', pure.linked === '1', pure.linked);
+t('"מסמך נפרד" גובר על ההתאמה האוטומטית', pure.separate === 0);
+t('גרסה שקושרה ביד מופיעה בגרסאות הקודמות', pure.previous === '1', pure.previous);
+t('פוליסה אחרת באותה חברה אינה אותו מסמך', pure.other === false);
+
+/* ---------- דרך הטופס ---------- */
+await p4.evaluate(async () => {
+  await window.DB.saveEntity({ id: 'rv-car', type: 'vehicle', name: 'סקודה', color: '#4B6B7A', avatar: 'ס', sortOrder: 1 });
+  await window.DB.saveDoc({
+    id: 'rv-old', entityId: 'rv-car', typeKey: 'vehicle_insurance', title: 'ביטוח רכב · הראל',
+    fields: [
+      { key: 'policyNumber', label: 'מספר פוליסה', value: '111', kind: 'policy', verified: true },
+      { key: 'insurer', label: 'חברת ביטוח', value: 'הראל', kind: 'text', verified: true },
+      { key: 'agentPhone', label: 'טלפון סוכן', value: '0501234567', kind: 'phone', verified: true }
+    ],
+    issueDate: null, expiryDate: '2025-01-01', files: [], source: 'upload', notes: '',
+    supersededBy: null, deleted: 0
+  }, []);
+  location.hash = '#/doc/rv-old';
+  await window.App.render();
+});
+await p4.waitForSelector('#doc-renew');
+t('בכרטיס המסמך יש כפתור "העלאת גרסה מעודכנת"', true);
+
+/* ההזנה הידנית מהישות: סוג, פוליסה חדשה, חברה אחרת, תוקף מאוחר */
+await p4.goto(BASE + '#/entity/rv-car');
+await p4.waitForSelector('.fab');
+await p4.click('.fab');
+await p4.waitForSelector('.routes');
+await p4.click('.routes .route:has-text("הזנה ידנית")');
+await p4.waitForSelector('#d-type');
+await p4.selectOption('#d-type', { label: 'ביטוח רכב' });
+await p4.waitForSelector('#f-policyNumber');
+await p4.fill('#f-policyNumber', '999');
+await p4.fill('#f-insurer', 'מנורה');
+await p4.fill('#d-expiry', '2029-06-01');
+await p4.waitForSelector('#d-version .vpick-o[aria-checked="true"][data-id="rv-old"]', { timeout: 3000 })
+  .catch(() => null);
+const pick = await p4.evaluate(() => ({
+  shown: !!document.querySelector('#d-version .vpick-o'),
+  checked: (document.querySelector('#d-version .vpick-o[aria-checked="true"]') || {}).dataset,
+  phone: document.getElementById('f-agentPhone').value,
+  carried: document.getElementById('f-agentPhone').classList.contains('f-carried')
+}));
+t('הטופס מציג "עדכון של מסמך קיים?"', pick.shown === true);
+t('והמסמך הקיים מסומן מראש', pick.checked && pick.checked.id === 'rv-old', JSON.stringify(pick.checked));
+t('טלפון הסוכן הושלם מהגרסה הקודמת, ומסומן', pick.phone.replace(/\D/g, '') === '0501234567' && pick.carried, pick.phone);
+
+await p4.click('#doc-save');
+await p4.waitForSelector('.doc-head');
+const after4 = await p4.evaluate(async () => {
+  await window.Screens.reload();
+  const S = window.Screens.state;
+  const mine = S.live.filter(d => d.entityId === 'rv-car');
+  const old = S.docs.filter(d => d.id === 'rv-old')[0];
+  return { live: mine.map(d => d.id), oldPtr: old.supersededBy, newId: mine[0] && mine[0].id,
+    phone: mine[0] && (mine[0].fields.filter(f => f.key === 'agentPhone')[0] || {}).value };
+});
+t('אחרי השמירה רק החדש נוכחי', after4.live.length === 1 && after4.live[0] !== 'rv-old', after4.live.join());
+t('והישן מצביע עליו', after4.oldPtr === after4.newId, String(after4.oldPtr));
+t('והשדה שהושלם נשמר על החדש', after4.phone === '0501234567', String(after4.phone));
+
+/* "מסמך נפרד" — אותה זרימה, בחירה הפוכה */
+await p4.goto(BASE + '#/entity/rv-car');
+await p4.waitForSelector('.fab');
+await p4.click('.fab');
+await p4.waitForSelector('.routes');
+await p4.click('.routes .route:has-text("הזנה ידנית")');
+await p4.waitForSelector('#d-type');
+await p4.selectOption('#d-type', { label: 'ביטוח רכב' });
+await p4.waitForSelector('#f-policyNumber');
+await p4.fill('#f-policyNumber', '555');
+await p4.fill('#f-insurer', 'מגדל');
+await p4.fill('#d-expiry', '2030-06-01');
+await p4.waitForSelector('#d-version .vpick-o[aria-checked="true"]:not([data-id=""])', { timeout: 3000 }).catch(() => null);
+await p4.click('#d-version .vpick-o[data-id=""]');
+await p4.click('#doc-save');
+await p4.waitForSelector('.doc-head');
+const sep = await p4.evaluate(async () => {
+  await window.Screens.reload();
+  return window.Screens.state.live.filter(d => d.entityId === 'rv-car').length;
+});
+t('"לא — זה מסמך נפרד" שומר שני מסמכים נוכחיים', sep === 2, String(sep));
+
+/* קריאה מחדש של מסמך קיים: ההבדלים מוצגים ומוחלים, לא נבלעים */
+const diff = await p4.evaluate(() => {
+  const S = window.Screens.state;
+  const doc = S.live.filter(d => d.entityId === 'rv-car')[0];
+  const form = window.Forms.doc({ doc, entities: S.entities });
+  document.body.appendChild(form.element);
+  const proposal = { typeKey: doc.typeKey, values: { policyNumber: '777', insurer: doc.fields[1].value },
+    expiryDate: '2031-01-01', extra: [] };
+  const d = form.diffProposal(proposal);
+  form.overwrite(d);
+  const r = form.read();
+  form.element.remove();
+  return { keys: d.map(c => c.key).join(), pol: r.value.fields.filter(f => f.key === 'policyNumber')[0].value,
+    exp: r.value.expiryDate };
+});
+t('קריאה מחדש מוצאת את השדות שהשתנו', diff.keys === 'policyNumber,expiryDate', diff.keys);
+t('והחלתם מעדכנת את הטופס', diff.pol === '777' && diff.exp === '2031-01-01', JSON.stringify(diff));
+t('אפס שגיאות במסלול הגרסה המעודכנת', errs4.length === 0, errs4.slice(0, 3).join(' | '));
+await ctx4.close();
 
 await browser.close();
 console.log(`\nסה״כ: ${pass} עברו, ${fail} נכשלו`);

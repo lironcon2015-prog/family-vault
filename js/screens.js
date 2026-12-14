@@ -1187,6 +1187,23 @@
       body.appendChild(pbox);
     }
 
+    /* הדרך הישירה לעדכן מסמך: הסוג, השיוך והקישור כבר ידועים, ושדות
+       שהקובץ החדש לא מכיל עוברים מהגרסה הזאת. לגרסה קודמת אין כפתור —
+       מעדכנים את העדכנית. */
+    if (!successor) {
+      /* מסמך שפג או עומד לפוג — זו הפעולה שהמסך קיים בשבילה */
+      var due = doc.expiryDate &&
+        ['past', 'd30'].indexOf(E.bucket(E.daysLeft(doc.expiryDate))) !== -1;
+      body.appendChild(U.el('button', {
+        class: 'btn wide' + (due ? '' : ' ghost'), type: 'button', id: 'doc-renew',
+        onClick: function () {
+          window.App.pendingVersionOf = { id: doc.id, entityId: doc.entityId, typeKey: doc.typeKey };
+          window.App.pendingSource = 'upload';
+          window.App.pickFiles(null, false, 'version');
+        }
+      }, [U.icon('i-history', 18), U.el('span', { text: 'העלאת גרסה מעודכנת' })]));
+    }
+
     body.appendChild(U.el('button', {
       class: 'btn ghost danger wide', type: 'button',
       onClick: function () {
@@ -1354,6 +1371,24 @@
 
     var proposal = doc ? null : window.App.proposal;
     var staged = (proposal && proposal.dropFiles) ? [] : window.App.staged;
+
+    /* "גרסה מעודכנת" מכרטיס המסמך: הסוג הוא של המסמך שמעדכנים, גם אם
+       המודל סיווג את הצילום אחרת. המשתמש כבר אמר מה זה. */
+    var vOf = doc ? null : window.App.pendingVersionOf;
+    if (vOf && proposal) proposal.typeKey = vOf.typeKey;
+
+    /* העלאה מהמסך הראשי אינה יודעת לאיזו ישות. אם שדות החובה שנקראו
+       תואמים מסמך קיים — אותה לוחית, אותה פוליסה — זו הישות. */
+    if (!doc && !window.App.pendingEntityId && proposal && proposal.typeKey) {
+      var guess = V.suggest({
+        id: null, entityId: '', typeKey: proposal.typeKey,
+        fields: Object.keys(proposal.values || {}).map(function (k) {
+          return { key: k, value: proposal.values[k] };
+        }),
+        expiryDate: proposal.expiryDate || null, issueDate: proposal.issueDate || null
+      }, state.docs);
+      if (guess) window.App.pendingEntityId = guess.entityId;
+    }
     /* ההורה של הטופס: עריכה חוזרת למסמך, ומסמך חדש לישות שאליה הוא נתלה */
     var formParent = doc ? '#/doc/' + doc.id
       : '#/entity/' + (window.App.pendingEntityId || (state.entities[0] || {}).id || '');
@@ -1454,13 +1489,50 @@
             return;
           }
           showNotice(p.notice);
+          if (!doc) paintLink();
+          /* מסמך קיים שנקרא מחדש — בדרך כלל אחרי שצורף אליו קובץ מעודכן.
+             מילוי ריקים בלבד לא היה משנה אף שדה, ולכן ההבדלים מוצגים
+             ומוחלים בלחיצה אחת. */
+          var diff = doc ? form.diffProposal(p) : [];
+          if (diff.length) { showDiff(diff); return; }
           UI.toast(r.filled ? U.count(r.filled, 'מולא שדה אחד', 'מולאו שדות') : 'לא נמצאו שדות חדשים');
         }).catch(function () { parseBtn.disabled = false; });
       });
       wrap.appendChild(parseBtn);
     }
 
+    function showDiff(diff) {
+      U.clear(noticeBox);
+      var list = U.el('div', { class: 'diff' }, diff.map(function (c) {
+        return U.el('div', { class: 'diff-r' }, [
+          U.el('span', { class: 'diff-l', text: c.label }),
+          U.el('span', { class: 'diff-v' }, [
+            U.el('s', {}, U.bidi(c.from)), U.el('span', { text: ' ← ' }), U.bidi(c.to)
+          ])
+        ]);
+      }));
+      var apply = U.el('button', { class: 'btn wide', type: 'button' },
+        U.count(diff.length, 'עדכון השדה לפי הקובץ', 'עדכון השדות לפי הקובץ'));
+      apply.addEventListener('click', function () {
+        form.overwrite(diff);
+        U.clear(noticeBox);
+        UI.toast(U.count(diff.length, 'שדה אחד עודכן', 'שדות עודכנו') + ' · לשמירה לחץ שמירה');
+      });
+      noticeBox.appendChild(U.el('div', { class: 'notice notice-info diff-box' }, [
+        U.el('div', { class: 'diff-h', text: 'הקובץ אומר משהו אחר מהשמור:' }), list, apply
+      ]));
+    }
+
     function fileToParse() {
+      /* הקובץ האחרון הוא הטרי — קובץ מעודכן שצורף למסמך קיים מתווסף בסוף */
+      if (doc && !staged.length && (doc.files || []).length > 1) {
+        var last = doc.files[doc.files.length - 1];
+        if (last.blobId) {
+          return DB.blob(last.blobId).then(function (rec) {
+            return rec ? { blob: rec.data, mime: rec.mime } : null;
+          });
+        }
+      }
       if (staged.length) return Promise.resolve({ blob: staged[0].blob, mime: staged[0].mime });
       var f = doc && (doc.files || [])[0];
       if (!f) return Promise.resolve(null);
@@ -1473,9 +1545,90 @@
       doc: doc,
       proposal: proposal,
       entities: state.entities,
-      entityId: window.App.pendingEntityId
+      entityId: window.App.pendingEntityId,
+      typeKey: vOf ? vOf.typeKey : ''
     });
     wrap.appendChild(form.element);
+
+    /* ---------- עדכון של מסמך קיים ----------
+       DEC-18 קבע זיהוי אוטומטי בלי דיאלוג, וזה נשאר: ההצעה מסומנת מראש.
+       מה שנוסף הוא שהיא **גלויה לפני השמירה** וניתנת לשינוי — חידוש
+       שבו מספר הפוליסה התחלף לא נראה כמו אותו מסמך לשום השוואת שדות,
+       וזיהוי שקט שנכשל השאיר שני מסמכים נוכחיים בלי שאיש ידע. SPEC §6.6 */
+    var link = { id: vOf ? vOf.id : null, manual: !!vOf, filled: null };
+    var linkBox = U.el('div', { class: 'vpick', id: 'd-version' });
+    var relinkT = null;
+
+    function paintLink() {
+      var d = form.draft();
+      var cands = V.candidates(d, state.docs);
+      if (link.id && !cands.some(function (c) { return c.id === link.id; })) {
+        link.id = null; link.manual = false;
+      }
+      if (!link.manual) {
+        var sug = V.suggest(d, state.docs);
+        link.id = sug ? sug.id : null;
+      }
+      var target = cands.filter(function (c) { return c.id === link.id; })[0] || null;
+      if (link.filled !== link.id) {
+        form.fillFrom(target);
+        link.filled = link.id;
+      }
+
+      U.clear(linkBox);
+      if (!cands.length) return;
+      linkBox.appendChild(U.el('div', { class: 'files-h', text: 'עדכון של מסמך קיים?' }));
+
+      function option(id, title, sub) {
+        var on = (link.id || '') === (id || '');
+        var b = U.el('button', {
+          class: 'vpick-o', type: 'button', role: 'radio',
+          'aria-checked': on ? 'true' : 'false', 'data-id': id || ''
+        }, [
+          U.el('span', { class: 'vpick-dot' }),
+          U.el('span', { class: 'vpick-t' }, [
+            U.el('span', { text: title }),
+            sub ? U.el('span', { class: 'vpick-s' }, U.bidi(sub)) : null
+          ])
+        ]);
+        b.addEventListener('click', function () {
+          link.id = id; link.manual = true;
+          paintLink();
+        });
+        return b;
+      }
+
+      var group = U.el('div', { class: 'vpick-g', role: 'radiogroup' });
+      cands.forEach(function (c) {
+        group.appendChild(option(c.id, c.title,
+          c.expiryDate ? 'בתוקף עד ' + KINDS.get('date').format(c.expiryDate) : ''));
+      });
+      group.appendChild(option(null, 'לא — זה מסמך נפרד', ''));
+      linkBox.appendChild(group);
+
+      var note = '';
+      if (target) {
+        note = V.cmpDates(d, target) < 0
+          ? 'התוקף מוקדם מזה של הקיים — יישמר כגרסה קודמת, והקיים יישאר העדכני.'
+          : 'יישמר כגרסה העדכנית. הקיים יישמר בצד כגרסה קודמת.';
+        var nc = form.carriedCount();
+        if (nc) {
+          note += ' ' + U.count(nc, 'שדה אחד הושלם', 'שדות הושלמו') + ' ממנו — מסומנים, וניתנים לשינוי.';
+        }
+      }
+      if (note) linkBox.appendChild(U.el('p', { class: 'muted small', text: note }));
+    }
+
+    if (!doc) {
+      wrap.appendChild(linkBox);
+      paintLink();
+      ['input', 'change'].forEach(function (ev) {
+        form.element.addEventListener(ev, function () {
+          clearTimeout(relinkT);
+          relinkT = setTimeout(paintLink, 200);
+        });
+      });
+    }
 
     function mismatchNotice(type) {
       var ent = state.byId[form.entityId()];
@@ -1536,8 +1689,13 @@
          הגרסה הנוכחית הוא התוקף, לא סדר ההעלאה. `updatedAt` נחתם כאן
          כי הוא שובר התיקו האחרון בדירוג. SPEC §6.6 */
       r.value.updatedAt = U.now();
-      var plan = V.plan(r.value, state.docs);
-      if (plan.supersededBy) r.value.supersededBy = plan.supersededBy;
+      /* מסמך חדש: הבחירה בטופס היא ההכרעה — מזהה, או `false` למסמך נפרד.
+         בלי מועמדים בכלל הבחירה לא הוצגה, וההתאמה האוטומטית נשארת. */
+      var linkTo = (!doc && linkBox.childNodes.length) ? (link.id || false) : undefined;
+      var plan = V.plan(r.value, state.docs, linkTo);
+      /* `related` — גם null הוא תשובה: גרסה קודמת שנערכה והפכה לעדכנית
+         משחררת את המצביע שלה, אחרת שתיהן מצביעות זו על זו ונעלמות. */
+      if (plan.related) r.value.supersededBy = plan.supersededBy;
 
       DB.supersede(r.value, plan.supersede, blobs).then(function () {
         return Promise.all(people.map(function (p) {
@@ -1550,6 +1708,7 @@
         window.App.staged = [];
         window.App.proposal = null;
         window.App.pendingEntityId = null;
+        window.App.pendingVersionOf = null;
         var msg = r.unverified
           ? U.count(r.unverified, 'נשמר · שדה אחד לאימות', 'נשמר · שדות לאימות')
           : 'נשמר';
@@ -1686,6 +1845,7 @@
     /* ה-FAB גלובלי ואינו יודע מאיפה נלחץ; מסך ישות הוא הקשר, ולכן
        השיוך נגזר מהמסלול כשהקורא לא מסר אותו במפורש. */
     window.App.pendingEntityId = entityId || window.App.entityContext();
+    window.App.pendingVersionOf = null;
 
     function route(kind) {
       sheet.close();

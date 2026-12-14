@@ -406,8 +406,14 @@
           color: U.pick(C.ENTITY_COLORS, op.entity.name),
           avatar: op.entity.name.trim()[0] || '?'
         });
+      /* אותה התאמת גרסאות כמו בטופס — מסמך שהעוזר יצר אינו עוקף את §6.6 */
       case 'createDoc':
-        return DB.saveDoc(op.doc, []);
+        return DB.listDocs().then(function (docs) {
+          op.doc.updatedAt = U.now();
+          var plan = window.Versions.plan(op.doc, docs);
+          if (plan.related) op.doc.supersededBy = plan.supersededBy;
+          return DB.supersede(op.doc, plan.supersede, []);
+        });
       default:
         return Promise.resolve(null);
     }

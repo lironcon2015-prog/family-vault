@@ -379,7 +379,13 @@
       var blobs = t.allowFiles
         ? [{ id: blobId, docId: docId, data: rec.data, mime: rec.mime, size: rec.size }]
         : [];
-      return DB.saveDoc(doc, blobs);
+      /* מסמך מהמראה הוא מסמך לכל דבר, ולכן גם גרסה לכל דבר — §6.6 */
+      return DB.listDocs().then(function (docs) {
+        doc.updatedAt = U.now();
+        var plan = window.Versions.plan(doc, docs);
+        if (plan.related) doc.supersededBy = plan.supersededBy;
+        return DB.supersede(doc, plan.supersede, blobs);
+      });
     });
   };
 

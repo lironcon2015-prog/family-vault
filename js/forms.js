@@ -170,7 +170,7 @@
     var entities = opts.entities || [];
     var current = doc ? { entityId: doc.entityId, typeKey: doc.typeKey } : {
       entityId: opts.entityId || (entities[0] && entities[0].id) || '',
-      typeKey: (proposal && proposal.typeKey) || ''
+      typeKey: (proposal && proposal.typeKey) || opts.typeKey || ''
     };
 
     var host = U.el('div', { class: 'form' });
@@ -279,6 +279,7 @@
     function renderFields() {
       U.clear(fieldsHost);
       inputs = {};
+      carried = {};
       var t = DT.get(current.typeKey);
       if (!t) return;
 
@@ -434,8 +435,99 @@
       return { filled: filled, mismatch: null };
     }
 
+    /* ---------- גרסה מעודכנת: השלמה מהקודמת ----------
+       שדות שהמסמך החדש לא מילא — סוכן, טלפון, מספר שלדה — נלקחים מהגרסה
+       שהוא מעדכן, **בטופס ולא בשמירה**: המשתמש רואה אותם, מסומנים, ויכול
+       למחוק. שדה `perVersion` אינו עובר, וגם לא התאריכים — הם הגרסה. */
+    var carried = {};
+
+    function unfill() {
+      Object.keys(carried).forEach(function (k) {
+        var rec = inputs[k];
+        if (rec && rec.input.value === carried[k]) rec.input.value = '';
+        if (rec) rec.input.classList.remove('f-carried');
+      });
+      carried = {};
+    }
+
+    function fillFrom(prev) {
+      unfill();
+      if (!prev || prev.typeKey !== current.typeKey) return 0;
+      var n = 0;
+      (prev.fields || []).forEach(function (f) {
+        var rec = inputs[f.key];
+        if (!rec || rec.def.perVersion || !f.value || rec.input.value.trim()) return;
+        var shown = KINDS.get(rec.def.kind).format(f.value);
+        rec.input.value = shown;
+        rec.input.classList.add('f-carried');
+        rec.input.addEventListener('input', function () {
+          rec.input.classList.remove('f-carried');
+        }, { once: true });
+        carried[f.key] = shown;
+        n++;
+      });
+      return n;
+    }
+
+    /* טיוטה בלי ולידציה, לחישוב ההצעה "עדכון של" בזמן שממלאים */
+    function draft() {
+      var fields = [];
+      Object.keys(inputs).forEach(function (k) {
+        var v = inputs[k].input.value.trim();
+        if (v && carried[k] !== inputs[k].input.value) fields.push({ key: k, value: v });
+      });
+      return {
+        id: doc ? doc.id : null,
+        entityId: current.entityId, typeKey: current.typeKey, fields: fields,
+        expiryDate: (expiryI && expiryI.value) || null,
+        issueDate: (issueI && issueI.value) || null
+      };
+    }
+
+    /* ---------- קריאה מחדש של מסמך קיים ----------
+       `applyProposal` ממלא רק ריקים, ולכן קובץ מעודכן שצורף למסמך קיים
+       ונקרא מחדש לא שינה אף שדה. כאן מחושב ההבדל, והמשתמש מאשר אותו
+       בלחיצה — הקריאה אינה דורסת ערך שמור בשקט. */
+    function diffProposal(p) {
+      var out = [];
+      if (!p || (p.typeKey && p.typeKey !== current.typeKey)) return out;
+      Object.keys(p.values || {}).forEach(function (k) {
+        var rec = inputs[k];
+        var have = rec && rec.input.value.trim();
+        if (!rec || !have || !p.values[k]) return;
+        var kind = KINDS.get(rec.def.kind);
+        if (kind.canonical(have) === kind.canonical(String(p.values[k]))) return;
+        out.push({ key: k, label: rec.def.label, from: have, to: String(p.values[k]) });
+      });
+      [['expiryDate', expiryI, 'בתוקף עד'], ['issueDate', issueI, 'תאריך הנפקה']].forEach(function (d) {
+        if (p[d[0]] && d[1] && d[1].value && d[1].value !== p[d[0]]) {
+          out.push({ key: d[0], label: d[2], from: d[1].value, to: p[d[0]] });
+        }
+      });
+      return out;
+    }
+
+    function overwrite(changes) {
+      (changes || []).forEach(function (c) {
+        if (c.key === 'expiryDate' && expiryI) expiryI.value = c.to;
+        else if (c.key === 'issueDate' && issueI) issueI.value = c.to;
+        else if (inputs[c.key]) inputs[c.key].input.value = c.to;
+      });
+    }
+
     return {
       element: host,
+      fillFrom: fillFrom,
+      unfill: unfill,
+      /* כמה מההשלמות עדיין עומדות — מה שהמשתמש הקליד מעליו כבר אינו "הושלם" */
+      carriedCount: function () {
+        return Object.keys(carried).filter(function (k) {
+          return inputs[k] && inputs[k].input.value === carried[k];
+        }).length;
+      },
+      draft: draft,
+      diffProposal: diffProposal,
+      overwrite: overwrite,
       typeKey: function () { return current.typeKey; },
       entityId: function () { return current.entityId; },
       mismatchFor: mismatchFor,

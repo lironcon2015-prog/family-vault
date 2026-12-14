@@ -20,7 +20,7 @@
         { key: 'idNumber',  label: 'מספר תעודת זהות', kind: 'id',   required: true },
         { key: 'fullName',  label: 'שם מלא',          kind: 'text', required: true },
         { key: 'birthDate', label: 'תאריך לידה',      kind: 'date' },
-        { key: 'docNumber', label: 'מספר התעודה',     kind: 'text' }
+        { key: 'docNumber', label: 'מספר התעודה',     kind: 'text', perVersion: true }
       ]
     },
 
@@ -41,7 +41,11 @@
     /* שלושה דגלים שמבודדים את הדרכון, וכולם שורות בטבלה ולא if בקוד:
        allowFiles: false  — DEC-01, מקור האמת לסריקה הוא נאביגו
        syncFields: false  — DEC-13, מספר הדרכון לא עוזב את המכשיר
-       notify: false      — DEC-14, מופיע ברשימת התפוגות ולא בבאנר היומי */
+       notify: false      — DEC-14, מופיע ברשימת התפוגות ולא בבאנר היומי
+
+       ודגל של שדה: `perVersion: true` — ערך ששייך לגרסה אחת ולא למסמך
+       (קילומטראז׳ בטסט, מספר פוליסה שמתחלף בחידוש, מספר דרכון). גרסה מעודכנת משלימה שדות ריקים
+       מהקודמת, אבל לא את אלה. SPEC §6.6 */
     passport: {
       label: 'דרכון', icon: 'i-passport',
       entityTypes: ['person'], expiry: 'required', allowFiles: false, parse: 'mrz',
@@ -49,7 +53,7 @@
       mrzFormat: 'TD3',
       mrzMap: { passportNumber: 'documentNumber', fullNameLatin: 'nameEn', birthDate: 'birthDate' },
       fields: [
-        { key: 'passportNumber', label: 'מספר דרכון', kind: 'passport', required: true },
+        { key: 'passportNumber', label: 'מספר דרכון', kind: 'passport', required: true, perVersion: true },
         { key: 'fullNameLatin',  label: 'שם באנגלית', kind: 'text' },
         { key: 'birthDate',      label: 'תאריך לידה', kind: 'date' }
       ]
@@ -83,8 +87,8 @@
       entityTypes: ['vehicle'], expiry: 'required', allowFiles: true, parse: 'gemini',
       fields: [
         { key: 'plate',   label: 'מספר רישוי', kind: 'plate', required: true },
-        { key: 'station', label: 'תחנת בדיקה', kind: 'text' },
-        { key: 'mileage', label: 'קילומטראז׳', kind: 'text' }
+        { key: 'station', label: 'תחנת בדיקה', kind: 'text', perVersion: true },
+        { key: 'mileage', label: 'קילומטראז׳', kind: 'text', perVersion: true }
       ]
     },
 
@@ -93,7 +97,7 @@
       entityTypes: ['vehicle'], expiry: 'required', allowFiles: true, parse: 'gemini',
       titleFrom: 'insurer',
       fields: [
-        { key: 'policyNumber', label: 'מספר פוליסה', kind: 'policy', required: true },
+        { key: 'policyNumber', label: 'מספר פוליסה', kind: 'policy', required: true, perVersion: true },
         { key: 'insurer',      label: 'חברת ביטוח',  kind: 'text',   required: true },
         { key: 'plate',        label: 'מספר רישוי',  kind: 'plate' },
         { key: 'coverage',     label: 'סוג כיסוי',   kind: 'text' },
@@ -107,7 +111,7 @@
       entityTypes: ['home'], expiry: 'required', allowFiles: true, parse: 'gemini',
       titleFrom: 'insurer',
       fields: [
-        { key: 'policyNumber', label: 'מספר פוליסה', kind: 'policy', required: true },
+        { key: 'policyNumber', label: 'מספר פוליסה', kind: 'policy', required: true, perVersion: true },
         { key: 'insurer',      label: 'חברת ביטוח',  kind: 'text',   required: true },
         { key: 'address',      label: 'כתובת הנכס',  kind: 'text',   multiline: true },
         { key: 'coverage',     label: 'סוג כיסוי',   kind: 'text' },
@@ -120,7 +124,7 @@
       entityTypes: ['person'], expiry: 'optional', allowFiles: true, parse: 'gemini',
       titleFrom: 'insurer',
       fields: [
-        { key: 'policyNumber', label: 'מספר פוליסה', kind: 'policy', required: true },
+        { key: 'policyNumber', label: 'מספר פוליסה', kind: 'policy', required: true, perVersion: true },
         { key: 'insurer',      label: 'חברה',        kind: 'text',   required: true },
         { key: 'insuredName',  label: 'שם המבוטח',   kind: 'text' },
         { key: 'agentPhone',   label: 'טלפון סוכן',  kind: 'phone' }
