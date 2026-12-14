@@ -2164,6 +2164,67 @@ t('והחלתם מעדכנת את הטופס', diff.pol === '777' && diff.exp ==
 t('אפס שגיאות במסלול הגרסה המעודכנת', errs4.length === 0, errs4.slice(0, 3).join(' | '));
 await ctx4.close();
 
+/* ---------- עיצובים לבחירה — DEC-53 ---------- */
+console.log('\n— עיצובים —');
+const ctx5 = await browser.newContext({ viewport: { width: 420, height: 920 }, locale: 'he-IL' });
+const p5 = await ctx5.newPage();
+const errs5 = [];
+p5.on('pageerror', e => errs5.push(e.message));
+p5.on('console', m => { if (m.type() === 'error') errs5.push(m.text()); });
+await p5.goto(BASE);
+await p5.waitForSelector('.scr-title');
+t('ברירת המחדל היא העיצוב הנוכחי', (await p5.getAttribute('html', 'data-skin')) === 'base');
+await p5.evaluate(async () => {
+  await window.DB.saveEntity({ id: 'sk-p', type: 'person', name: 'דנה', color: '#4A4080', sortOrder: 1000 });
+  await window.DB.saveEntity({ id: 'sk-v', type: 'vehicle', name: 'רכב', color: '#3E5C76', sortOrder: 2000 });
+  const t0 = window.DOC_TYPES.all().filter(t => t.fields.some(f => f.kind === 'plate'))[0];
+  const pf = t0.fields.filter(f => f.kind === 'plate')[0];
+  await window.DB.saveDoc({ id: 'sk-d', entityId: 'sk-v', typeKey: t0.key, title: t0.label,
+    fields: [{ key: pf.key, label: pf.label, value: '1234567', kind: 'plate', verified: true }],
+    issueDate: null, expiryDate: '2029-06-01', files: [], source: 'manual', notes: '', supersededBy: null, deleted: 0 }, []);
+  location.hash = '#/entities'; await window.App.render();
+});
+await p5.waitForSelector('.atile');
+const baseHidden = await p5.evaluate(() => ['.atile .days', '.atile-plate'].map(s =>
+  getComputedStyle(document.querySelector(s)).display));
+t('בעיצוב הנוכחי ספירת הימים והלוחית מוסתרות', baseHidden.every(d => d === 'none'), baseHidden.join());
+
+await p5.goto(BASE + '#/settings');
+await p5.waitForSelector('.seg-b');
+await p5.click('.seg-b:has-text("קלפים צבעוניים")');
+await p5.waitForTimeout(200);
+t('בחירה בהגדרות מחילה את העיצוב מיד', (await p5.getAttribute('html', 'data-skin')) === 'cards');
+t('ונשמרת למראה המקומי', (await p5.evaluate(() => localStorage.getItem('fv.skin'))) === 'cards');
+await p5.reload();
+await p5.waitForSelector('.scr-title');
+t('ונטענת מחדש לפני הציור', (await p5.getAttribute('html', 'data-skin')) === 'cards');
+await p5.evaluate(async () => { location.hash = '#/entities'; await window.App.render(); });
+await p5.waitForSelector('.atile');
+t('"קלפים" מצייר את הלוחית מהשדה', await p5.evaluate(() => {
+  const el = document.querySelector('.atile-plate');
+  return !!el && getComputedStyle(el).display !== 'none' && el.textContent === '12-345-67';
+}));
+await p5.evaluate(async () => { location.hash = '#/entity/sk-v'; await window.App.render(); });
+await p5.waitForSelector('.dcard');
+t('כרטיס מסמך נושא את צבע הסוג', await p5.evaluate(() =>
+  getComputedStyle(document.querySelector('.dcard')).getPropertyValue('--tc').trim().charAt(0) === '#'));
+t('וראש הישות מוצג', await p5.evaluate(() => getComputedStyle(document.querySelector('.ent-hero')).display !== 'none'));
+
+await p5.evaluate(() => window.Settings.set(window.CONFIG.K.skin, 'mono'));
+t('"מינימליסטי" מחליף צ׳יפ בספירת ימים', await p5.evaluate(() =>
+  getComputedStyle(document.querySelector('.dcard .chip')).display === 'none' &&
+  getComputedStyle(document.querySelector('.dcard .days')).display !== 'none'));
+await p5.evaluate(() => window.Settings.set(window.CONFIG.K.skin, 'dark'));
+t('"ראש כהה" צובע את ראש מסך הישות', await p5.evaluate(() =>
+  getComputedStyle(document.querySelector('.scr'), '::before').content !== 'none'));
+t('כל עיצוב בטבלה מופיע כבחירה', await p5.evaluate(async () => {
+  location.hash = '#/settings'; await window.App.render();
+  const labels = [...document.querySelectorAll('.seg-b')].map(b => b.textContent);
+  return window.CONFIG.SKINS.every(s => labels.indexOf(s.label) !== -1);
+}));
+t('אפס שגיאות במעבר בין עיצובים', errs5.length === 0, errs5.slice(0, 3).join(' | '));
+await ctx5.close();
+
 await browser.close();
 console.log(`\nסה״כ: ${pass} עברו, ${fail} נכשלו`);
 process.exit(fail ? 1 : 0);

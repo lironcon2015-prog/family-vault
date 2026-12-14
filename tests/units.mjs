@@ -378,6 +378,17 @@ const noIfs2 = await page.evaluate(() =>
     window.DOC_TYPES.all().map(t => t.key).filter(k => new RegExp("['\"]" + k + "['\"]").test(src))));
 t('forms.js אינו מזכיר אף מפתח סוג מסמך', noIfs2.length === 0, noIfs2.join(','));
 
+console.log('\n— שמות פונקציה כפולים —');
+/* פונקציה שמוגדרת פעמיים באותו מודול דורסת את הראשונה בשקט: ההגדרה
+   השנייה של docSub ב-0.22.0 שינתה את רשימות החיפוש והתפוגות. */
+const dupes = await page.evaluate(() => Promise.all(
+  ['/js/screens.js', '/js/forms.js', '/js/ui.js', '/js/app.js', '/js/versions.js', '/js/expiry.js']
+    .map(f => fetch(f).then(r => r.text()).then(src => {
+      const names = [...src.matchAll(/^  function (\w+)\s*\(/gm)].map(m => m[1]);
+      return names.filter((n, i) => names.indexOf(n) !== i).map(n => f + ':' + n);
+    }))).then(a => a.flat()));
+t('אין פונקציה מקומית שמוגדרת פעמיים במודול', dupes.length === 0, dupes.join(','));
+
 console.log('\n— תנועה מרוסנת —');
 const rm = await ctx.newPage();
 await rm.emulateMedia({ reducedMotion: 'reduce' });

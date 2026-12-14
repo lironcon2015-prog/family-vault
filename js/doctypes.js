@@ -7,7 +7,7 @@
   var T = {
 
     id_card: {
-      label: 'תעודת זהות', icon: 'i-card',
+      label: 'תעודת זהות', icon: 'i-card', color: '#55606E',
       entityTypes: ['person'], expiry: 'optional', allowFiles: true, parse: 'mrz+gemini',
       /* גב תעודת זהות ביומטרית הוא TD1. המיפוי משדות ה-MRZ לשדות הטבלה
          יושב כאן ולא בקוד הפרסינג — הוספת סוג עם MRZ היא שורה. */
@@ -25,7 +25,7 @@
     },
 
     id_appendix: {
-      label: 'ספח תעודת זהות', icon: 'i-doc',
+      label: 'ספח תעודת זהות', icon: 'i-doc', color: '#6B6A5E',
       entityTypes: ['person'], expiry: 'none', allowFiles: true, parse: 'gemini',
       /* DEC-04: הילדים שבספח מוצעים כישויות, לא נוצרים. השדה שמזין את
          ההצעה מוגדר כאן, ולכן זה עובד גם בהזנה ידנית ולא רק אחרי פרסינג. */
@@ -47,7 +47,7 @@
        (קילומטראז׳ בטסט, מספר פוליסה שמתחלף בחידוש, מספר דרכון). גרסה מעודכנת משלימה שדות ריקים
        מהקודמת, אבל לא את אלה. SPEC §6.6 */
     passport: {
-      label: 'דרכון', icon: 'i-passport',
+      label: 'דרכון', icon: 'i-passport', color: '#7A1F2B',
       entityTypes: ['person'], expiry: 'required', allowFiles: false, parse: 'mrz',
       syncFields: false, notify: false,
       mrzFormat: 'TD3',
@@ -60,7 +60,7 @@
     },
 
     driving_license: {
-      label: 'רישיון נהיגה', icon: 'i-license',
+      label: 'רישיון נהיגה', icon: 'i-license', color: '#2F6B4F',
       entityTypes: ['person'], expiry: 'required', allowFiles: true, parse: 'gemini',
       fields: [
         { key: 'idNumber',      label: 'מספר תעודת זהות', kind: 'id', required: true },
@@ -70,7 +70,7 @@
     },
 
     vehicle_license: {
-      label: 'רישיון רכב', icon: 'i-car',
+      label: 'רישיון רכב', icon: 'i-car', color: '#3E5C76',
       entityTypes: ['vehicle'], expiry: 'required', allowFiles: true, parse: 'gemini',
       titleFrom: 'makeModel',
       fields: [
@@ -83,7 +83,7 @@
     },
 
     vehicle_test: {
-      label: 'טסט', icon: 'i-gauge',
+      label: 'טסט', icon: 'i-gauge', color: '#4A4E57',
       entityTypes: ['vehicle'], expiry: 'required', allowFiles: true, parse: 'gemini',
       fields: [
         { key: 'plate',   label: 'מספר רישוי', kind: 'plate', required: true },
@@ -93,7 +93,7 @@
     },
 
     vehicle_insurance: {
-      label: 'ביטוח רכב', icon: 'i-shield',
+      label: 'ביטוח רכב', icon: 'i-shield', color: '#2B4A6F',
       entityTypes: ['vehicle'], expiry: 'required', allowFiles: true, parse: 'gemini',
       titleFrom: 'insurer',
       fields: [
@@ -107,7 +107,7 @@
     },
 
     home_insurance: {
-      label: 'ביטוח דירה', icon: 'i-home',
+      label: 'ביטוח דירה', icon: 'i-home', color: '#6D5A2C',
       entityTypes: ['home'], expiry: 'required', allowFiles: true, parse: 'gemini',
       titleFrom: 'insurer',
       fields: [
@@ -120,7 +120,7 @@
     },
 
     life_insurance: {
-      label: 'ביטוח בריאות / חיים', icon: 'i-heart',
+      label: 'ביטוח בריאות / חיים', icon: 'i-heart', color: '#8A3E5C',
       entityTypes: ['person'], expiry: 'optional', allowFiles: true, parse: 'gemini',
       titleFrom: 'insurer',
       fields: [
@@ -132,7 +132,7 @@
     },
 
     hmo_card: {
-      label: 'כרטיס קופת חולים', icon: 'i-cross',
+      label: 'כרטיס קופת חולים', icon: 'i-cross', color: '#2E6E8A',
       entityTypes: ['person'], expiry: 'optional', allowFiles: true, parse: 'gemini',
       titleFrom: 'hmo',
       fields: [
@@ -144,7 +144,7 @@
     },
 
     diploma: {
-      label: 'תעודה / דיפלומה', icon: 'i-cert',
+      label: 'תעודה / דיפלומה', icon: 'i-cert', color: '#5B4A82',
       entityTypes: ['person'], expiry: 'none', allowFiles: true, parse: 'gemini',
       titleFrom: 'title',
       fields: [
@@ -157,7 +157,7 @@
     /* שני הסוגים הבאים נולדו מהמראה של התקציב (DEC-47): אלה המסמכים של
        דירה בבנייה שיש בהם משהו לכספת — תפוגה, או מספר שמעתיקים. */
     sale_guarantee: {
-      label: 'ערבות חוק המכר', icon: 'i-bank',
+      label: 'ערבות חוק המכר', icon: 'i-bank', color: '#355E4B',
       entityTypes: ['home'], expiry: 'optional', allowFiles: true, parse: 'gemini',
       fields: [
         { key: 'guaranteeNumber', label: 'מספר ערבות', kind: 'text', required: true },
@@ -168,7 +168,7 @@
     },
 
     purchase_contract: {
-      label: 'חוזה רכישה', icon: 'i-sign',
+      label: 'חוזה רכישה', icon: 'i-sign', color: '#6A4B3A',
       entityTypes: ['home'], expiry: 'none', allowFiles: true, parse: 'gemini',
       titleFrom: 'seller',
       fields: [
@@ -187,7 +187,7 @@
        עם התווית שהופיעה במסמך. הדגל אינו מזכיר אף סוג, ולכן סוג פתוח נוסף
        הוא עדיין שורה בטבלה. */
     generic: {
-      label: 'מסמך כללי', icon: 'i-file',
+      label: 'מסמך כללי', icon: 'i-file', color: '#5F6670',
       entityTypes: ['person', 'vehicle', 'home', 'other'],
       expiry: 'optional', allowFiles: true, parse: 'gemini',
       titleFrom: 'title', openFields: true,
@@ -207,6 +207,8 @@
     get: function (key) { return T[key] || null; },
     label: function (key) { return T[key] ? T[key].label : 'מסמך'; },
     icon: function (key) { return T[key] ? T[key].icon : 'i-file'; },
+    /* צבע הסוג — משמש רק עיצובים שצובעים מסמך לפי סוגו (DEC-53) */
+    color: function (key) { return T[key] && T[key].color ? T[key].color : '#5F6670'; },
     forEntityType: function (etype) {
       return API.all().filter(function (t) { return t.entityTypes.indexOf(etype) !== -1; });
     },

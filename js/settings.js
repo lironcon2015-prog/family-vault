@@ -11,6 +11,7 @@
   DEFAULTS[C.K.privacyMode] = false;
   DEFAULTS[C.K.palette] = C.DEFAULT_PALETTE;
   DEFAULTS[C.K.typeface] = C.DEFAULT_TYPEFACE;
+  DEFAULTS[C.K.skin] = C.DEFAULT_SKIN;
   DEFAULTS[C.K.geminiKey] = '';
     DEFAULTS[C.K.geminiConsentText] = false;
   DEFAULTS[C.K.geminiConsentImage] = false;
@@ -58,6 +59,7 @@
     var r = document.documentElement;
     r.setAttribute('data-pal', S.get(C.K.palette));
     r.setAttribute('data-font', S.get(C.K.typeface));
+    r.setAttribute('data-skin', S.get(C.K.skin));
     document.body.classList.toggle('privacy', !!S.get(C.K.privacyMode));
   };
 

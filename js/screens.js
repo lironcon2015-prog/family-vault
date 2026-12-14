@@ -53,16 +53,28 @@
     return (e ? e.name : 'ללא ישות') + ' · ' + DT.label(doc.typeKey);
   }
 
+  /* ספירת ימים כמספר גדול. בעיצוב הנוכחי מוסתרת — הצ׳יפ אומר את אותו
+     דבר במילים. עיצובים אחרים מציגים אותה במקומו (DEC-53). */
+  function daysEl(days) {
+    if (days == null) return U.el('span', { class: 'days none', text: '—' });
+    var past = days <= 0;
+    return U.el('span', { class: 'days ' + E.bucket(days) }, [
+      U.el('b', { text: past ? 'פג' : String(days) }),
+      past ? null : U.el('small', { text: 'ימים' })
+    ]);
+  }
+
   function docCard(item) {
     var doc = item.doc;
     var ent = state.byId[doc.entityId];
-    var card = U.el('button', { class: 'card', type: 'button' }, [
+    var card = U.el('button', { class: 'card xcard', type: 'button' }, [
       UI.avatar(ent),
       U.el('span', { class: 'card-b' }, [
         U.el('span', { class: 'card-t', text: doc.title }),
         U.el('span', { class: 'card-s', text: ent ? ent.name : '' })
       ]),
-      UI.chip(item.bucket, E.label(item.days, doc.expiryDate))
+      UI.chip(item.bucket, E.label(item.days, doc.expiryDate)),
+      daysEl(item.days)
     ]);
     card.addEventListener('click', function () { location.hash = '#/doc/' + doc.id; });
     return card;
@@ -278,7 +290,11 @@
       ]));
     }
 
-    wrap.appendChild(U.el('div', { class: 'mast' }, [
+    /* הראש של מסך הבית: המסד והאנשים. בעיצוב הנוכחי שקוף לפריסה
+       (display: contents); "ראש כהה" צובע אותו כפס (DEC-53). */
+    var top = U.el('div', { class: 'home-top' });
+    wrap.appendChild(top);
+    top.appendChild(U.el('div', { class: 'mast' }, [
       U.el('span', { class: 'mast-tile' }, U.icon('i-case', 25)),
       U.el('div', { class: 'mast-b' }, [
         U.el('h1', { class: 'mast-t scr-title', text: home ? C.APP_NAME : 'ישויות' }),
@@ -316,7 +332,8 @@
         return mine.some(function (e) { return e.type === t.key; });
       }).map(function (t) { return t.label; });
 
-      wrap.appendChild(U.el('div', { class: 'grp-h' }, [
+      var host = grp.layout === 'rail' ? top : wrap;
+      host.appendChild(U.el('div', { class: 'grp-h' }, [
         U.el('b', { text: label.length > 1
           ? label.slice(0, -1).join(', ') + ' ו' + label[label.length - 1]
           : label[0] }),
@@ -341,7 +358,7 @@
         axis: grp.layout === 'rail' ? 'x' : 'grid',
         onDrop: function (els) { Screens.saveOrder(els); }
       });
-      wrap.appendChild(box);
+      host.appendChild(box);
     });
 
     /* רמז, לא כיתוב קבוע: מוצג עד שהמחווה נעשתה פעם אחת */
@@ -396,6 +413,15 @@
         U.icon('i-link', 12), U.el('span', { text: lsrc.label })
       ]));
     }
+    /* לוחית מכל שדה מסוג `plate` במסמכי הישות — לפי ה-kind ולא לפי
+       מפתח, כמו כל מה שבמסך הזה. מוצגת רק בעיצוב שמצייר אותה. */
+    var plate = null;
+    mine.forEach(function (d) {
+      (d.fields || []).forEach(function (f) {
+        if (!plate && f.kind === 'plate' && f.value) plate = KINDS.get('plate').format(f.value);
+      });
+    });
+    if (plate) band.appendChild(U.el('span', { class: 'atile-plate', text: plate }));
     if (urgent) {
       band.appendChild(U.el('span', { class: 'atile-veil' }));
       band.appendChild(U.el('span', { class: 'atile-c' },
@@ -408,6 +434,7 @@
         ? next.doc.title + ' · ' + meta
         : meta + (next ? ' · הכל בתוקף' : '') })
     ]));
+    card.appendChild(daysEl(next ? next.days : null));
     card.addEventListener('click', function () { location.hash = '#/entity/' + e.id; });
     return card;
   };
@@ -456,6 +483,25 @@
 
     var mine = state.live.filter(function (d) { return d.entityId === id; });
     var old = all.filter(function (d) { return V.isSuperseded(d, state.docs); });
+
+    /* ראש הישות: פנים, שם ומונה לפי דלי. בעיצוב הנוכחי מוסתר — הכותרת
+       כבר אומרת את השם. עיצובים אחרים פותחים בו את המסך (DEC-53). */
+    var g = E.group(mine);
+    var tally = [['past', 'פג'], ['d30', 'החודש'], ['d90', 'בקרוב'], ['ok', 'בתוקף']]
+      .filter(function (b) { return (g[b[0]] || []).length; })
+      .map(function (b) {
+        return U.el('span', { class: 'tally-i ' + b[0] }, [
+          U.el('b', { text: String(g[b[0]].length) }), U.el('small', { text: b[1] })
+        ]);
+      });
+    wrap.appendChild(U.el('div', { class: 'ent-hero', style: '--ec:' + (e.color || '#5F6670') }, [
+      UI.avatar(e, 64),
+      U.el('div', { class: 'ent-hero-b' }, [
+        U.el('b', { text: e.name }),
+        U.el('small', { text: U.count(mine.length, 'מסמך אחד', 'מסמכים') })
+      ]),
+      tally.length ? U.el('div', { class: 'tally' }, tally) : null
+    ]));
 
     /* ברירת המחדל היא האחרון שנגעו בו קודם. גרירה כותבת `sortOrder`
        לכל הרשימה, ומאז הסדר הוא של המשתמש — אותו כלל כמו בישויות. */
@@ -534,7 +580,7 @@
 
   /* שורת המשנה אינה חוזרת על הכותרת. כשהכותרת היא שם הסוג, מה שחסר
      לעין הוא התוקף; כשהכותרת אחרת — הסוג הוא מה שמסביר אותה. */
-  function docSub(doc) {
+  function docLine(doc) {
     var label = DT.label(doc.typeKey);
     if (doc.title && doc.title.indexOf(label) === -1) return label;
     if (doc.expiryDate) return 'בתוקף עד ' + KINDS.get('date').format(doc.expiryDate);
@@ -546,7 +592,7 @@
     var bucket = E.bucket(days);
     var card = U.el('button', {
       class: 'card dcard' + (faded ? ' card-old' : ''), type: 'button',
-      dataset: { id: doc.id }
+      dataset: { id: doc.id }, style: '--tc:' + DT.color(doc.typeKey)
     }, [
       /* מסמך עם קובץ מקבל דף קטן ממנו; מסמך בלי קובץ שומר את האייקון */
       (doc.files && doc.files.length)
@@ -557,10 +603,11 @@
         : U.el('span', { class: 'card-ic' }, U.icon(DT.icon(doc.typeKey), 22)),
       U.el('span', { class: 'card-b' }, [
         U.el('span', { class: 'card-t', text: doc.title }),
-        U.el('span', { class: 'card-s', text: docSub(doc) })
+        U.el('span', { class: 'card-s', text: docLine(doc) })
       ]),
       (bucket && !faded) ? UI.chip(bucket, E.label(days, doc.expiryDate)) : null,
       faded ? U.el('span', { class: 'chip ok', text: 'גרסה קודמת' }) : null,
+      faded ? null : daysEl(days),
       faded ? null : U.el('span', { class: 'card-grip', 'aria-hidden': 'true' }, U.icon('i-grip', 18))
     ]);
     card.addEventListener('click', function () { location.hash = '#/doc/' + doc.id; });
@@ -1120,7 +1167,7 @@
     var prev = V.previous(doc, state.docs);
 
     /* עוגן ויזואלי. מסמך ללא קובץ מקבל פס אקסנט-רך, לא placeholder אפור */
-    var headCard = U.el('div', { class: 'doc-head' });
+    var headCard = U.el('div', { class: 'doc-head', style: '--tc:' + DT.color(doc.typeKey) });
     body.appendChild(headCard);
 
     if (doc.files && doc.files.length) {
@@ -1157,7 +1204,8 @@
         U.el('div', { class: 'card-t', text: DT.label(doc.typeKey) }),
         U.el('div', { class: 'card-s', text: (state.byId[doc.entityId] || {}).name || '' })
       ]),
-      days != null ? UI.chip(E.bucket(days), E.label(days, doc.expiryDate)) : null
+      days != null ? UI.chip(E.bucket(days), E.label(days, doc.expiryDate)) : null,
+      days != null ? daysEl(days) : null
     ]));
 
     /* שורות שדה + שורות התאריך הסינתטיות */
@@ -2178,6 +2226,10 @@
       segRow('פלטה', C.PALETTES.map(function (p) {
         return { key: p.key, label: p.label, swatch: p.swatch };
       }), S.get(C.K.palette), function (k) { S.set(C.K.palette, k); }),
+
+      segRow('עיצוב', C.SKINS.map(function (k) {
+        return { key: k.key, label: k.label };
+      }), S.get(C.K.skin), function (k) { S.set(C.K.skin, k); }),
 
       segRow('כתב', C.TYPEFACES.map(function (t) {
         return { key: t.key, label: t.label };

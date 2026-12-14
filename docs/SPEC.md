@@ -222,6 +222,7 @@ entities  → { id,           deleted: 1, updatedAt }
 | `privacyMode` | `false` | טשטוש ערכים רגישים |
 | `palette` | `'a'` | DEC-06 |
 | `typeface` | `'assistant'` | DEC-06 |
+| `skin` | `'base'` | DEC-53 |
 | `geminiKey` | `''` | שלב 4 |
 | `geminiConsentText` | `false` | הסכמה לשליחת טקסט מודבק |
 | `geminiConsentImage` | `false` | הסכמה לשליחת צילומים |
@@ -242,7 +243,7 @@ entities  → { id,           deleted: 1, updatedAt }
 
 **מה עובר למכשיר שני:** שש שורות בלבד, והן מוגדרות ב-`CONFIG.KEYFILE.FIELDS` — §12.8. `pinHash`, שלוש ההסכמות, מצביעי הדרייב והעדפות התצוגה **אינם** ביניהן.
 
-**מראת `localStorage`:** `palette` ו-`typeface` **בלבד** נכתבים במקביל ל-`localStorage`, ומוצבים כ-`data-pal`/`data-font` בסקריפט סינכרוני בראש `index.html` לפני ה-CSS. IndexedDB אסינכרוני, ובלי המראה כל טעינה נפתחת בהבזק של פלטת ברירת המחדל — דווקא במסך הנעילה, שהוא הדבר הראשון שנראה. שום מפתח אחר לא עובר ל-`localStorage`; בפרט לא `pinHash` ולא `geminiKey`.
+**מראת `localStorage`:** `palette`, `typeface` ו-`skin` **בלבד** נכתבים במקביל ל-`localStorage`, ומוצבים כ-`data-pal`/`data-font`/`data-skin` בסקריפט סינכרוני בראש `index.html` לפני ה-CSS. IndexedDB אסינכרוני, ובלי המראה כל טעינה נפתחת בהבזק של פלטת ברירת המחדל — דווקא במסך הנעילה, שהוא הדבר הראשון שנראה. שום מפתח אחר לא עובר ל-`localStorage`; בפרט לא `pinHash` ולא `geminiKey`.
 
 ---
 
@@ -326,6 +327,7 @@ value.length ≤ 4  →  '••••'          // אין שארית לחשוף
   notify:      true,              // false → מופיע ברשימת התפוגות, לא בבאנר
   parse:       'gemini',          // 'gemini' | 'mrz' | 'mrz+gemini' | 'none'
   titleFrom:   'insurer',         // key של שדה שממנו נגזרת הכותרת. אופציונלי
+  color:       '#2B4A6F',         // צבע הקלף בעיצובים שצובעים לפי סוג. DEC-53
   openFields:  false,             // true → שדה שאין לו עמודה נשמר כפי שהוא. DEC-35
   fields:      [ /* §3.3 בלי value/confidence/verified */ ]
 }

@@ -71,6 +71,7 @@
 
     DEFAULT_PALETTE: 'a',
     DEFAULT_TYPEFACE: 'assistant',
+    DEFAULT_SKIN: 'base',
     DEFAULT_AUTOLOCK_MINUTES: 5,
 
     /* מפתחות settings — SPEC §3.5 */
@@ -99,11 +100,12 @@
       lastNoticeDay: 'lastNoticeDay',
       lastNoticeSig: 'lastNoticeSig',
       linkCache: 'linkCache',
-      reorderHintSeen: 'reorderHintSeen'
+      reorderHintSeen: 'reorderHintSeen',
+      skin: 'skin'
     },
 
     /* המפתחות היחידים שממורים ל-localStorage — SPEC §3.5 */
-    MIRRORED: ['palette', 'typeface'],
+    MIRRORED: ['palette', 'typeface', 'skin'],
     LS_PREFIX: 'fv.',
 
     /* `group` הוא העמודה שקובעת איפה הסוג מוצג במסך הבית. DEC-39.
@@ -139,6 +141,15 @@
     TYPEFACES: [
       { key: 'assistant', label: 'Assistant' },
       { key: 'system',    label: 'מחסנית מערכת' }
+    ],
+
+    /* DEC-53: עיצובים לבחירה. אותו DOM, ו-CSS אחר לכל אחד — `data-skin`
+       על השורש. עיצוב חדש הוא שורה כאן ובלוק ב-style.css. */
+    SKINS: [
+      { key: 'base',  label: 'נוכחי' },
+      { key: 'dark',  label: 'ראש כהה' },
+      { key: 'cards', label: 'קלפים צבעוניים' },
+      { key: 'mono',  label: 'מינימליסטי' }
     ]
   };
 

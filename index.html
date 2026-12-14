@@ -11,17 +11,19 @@
 
 <!-- מראת localStorage: מציבה פלטה וכתב לפני ה-CSS, אחרת כל טעינה
      נפתחת בהבזק של פלטת ברירת המחדל. SPEC §3.5 -->
-<script>window._BUNDLE_VERSION = '0.22.0';</script>
+<script>window._BUNDLE_VERSION = '0.23.0';</script>
 <script>
 (function () {
   var r = document.documentElement;
-  var pal = 'a', font = 'assistant';
+  var pal = 'a', font = 'assistant', skin = 'base';
   try {
     pal = localStorage.getItem('fv.palette') || pal;
     font = localStorage.getItem('fv.typeface') || font;
+    skin = localStorage.getItem('fv.skin') || skin;
   } catch (e) { /* גלישה פרטית */ }
   r.setAttribute('data-pal', pal);
   r.setAttribute('data-font', font);
+  r.setAttribute('data-skin', skin);
 })();
 </script>
 
