@@ -44,7 +44,12 @@ fi
 # npx playwright install חסום בתמונה הזאת; במקום זה מאתרים את מה שכבר קיים.
 disk_rev="$(ls -d /opt/pw-browsers/chromium-* 2>/dev/null | head -1 | sed 's/.*chromium-//')"
 want_rev="$(node -p "require('./node_modules/playwright-core/browsers.json').browsers.find(b=>b.name==='chromium').revision" 2>/dev/null || true)"
-chrome_bin="/opt/pw-browsers/chromium-${disk_rev}/chrome-linux/chrome"
+# /opt/pw-browsers/chromium — הנתיב הקבוע בתמונה (סקריפט שמפעיל את הבינארי). בלעדיו —
+# הבינארי עצמו, ב-chrome-linux או ב-chrome-linux64 (לפי גרסת התמונה).
+chrome_bin="/opt/pw-browsers/chromium"
+if [ ! -f "$chrome_bin" ]; then
+  chrome_bin="$(ls /opt/pw-browsers/chromium-"${disk_rev}"/chrome-linux*/chrome 2>/dev/null | head -1)"
+fi
 
 if [ -n "$disk_rev" ] && [ "$disk_rev" != "$want_rev" ]; then
   echo "אזהרה: playwright@$PW_VERSION מצפה ל-Chromium $want_rev אך בתמונה יש $disk_rev."
