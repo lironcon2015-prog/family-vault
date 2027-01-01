@@ -129,11 +129,40 @@
       b.addEventListener('click', function () { if (!avatarImage) paintAvatar(); });
     });
 
+    /* ---------- הצילום על הקיר — DEC-55 ----------
+       בעיצוב הקיר הצילום מחליף את האווטאר ואת הצבע. הם נשמרים על הרשומה
+       ואינם נערכים כאן, וחוזרים עם העיצובים האחרים. */
+    var wall = window.Wall.on();
+    var photo = e.photo || '';
+    var photoBox = U.el('div', { class: 'ph-pick', role: 'radiogroup', 'aria-label': 'הצילום על הקיר' });
+    function paintPhotos() {
+      var fits = window.Wall.photosFor(typeS.value);
+      var draft = { id: e.id || 'new', type: typeS.value, photo: photo };
+      var all = window.Screens.state.entities.map(function (x) { return x.id === draft.id ? draft : x; });
+      if (all.indexOf(draft) === -1) all.push(draft);
+      var now = window.Wall.photos(all)[draft.id];
+      U.clear(photoBox);
+      fits.forEach(function (p) {
+        var on = !!now && p.key === now.key;
+        photoBox.appendChild(U.el('button', {
+          class: 'ph' + (on ? ' on' : ''), type: 'button', role: 'radio',
+          'aria-checked': String(on), 'aria-label': p.label,
+          onClick: function () {
+            photo = p.key;
+            paintPhotos();
+            photoBox.querySelector('.ph.on').focus();
+          }
+        }, U.el('img', { src: p.src, alt: '' })));
+      });
+    }
+    if (wall) { paintPhotos(); typeS.addEventListener('change', paintPhotos); }
+
     var form = U.el('div', { class: 'form' }, [
       group([label('שם', 'e-name'), nameI]),
       group([label('סוג', 'e-type'), typeS]),
-      group([label('תמונה', null), avatarRow, avErr]),
-      group([label('צבע', null), swatches])
+      wall ? group([label('צילום', null), photoBox]) : null,
+      wall ? null : group([label('תמונה', null), avatarRow, avErr]),
+      wall ? null : group([label('צבע', null), swatches])
     ]);
 
     paintAvatar();
@@ -156,6 +185,7 @@
             /* הקישור למקור (DEC-47) אינו שדה בטופס, ולכן הוא חייב לשרוד
                עריכה במפורש — אחרת שינוי שם היה מנתק את המראה בשקט. */
             link: e.link || null,
+            photo: photo,
             deleted: 0
           }
         };

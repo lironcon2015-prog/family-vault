@@ -49,10 +49,11 @@
 
   /* ---------- מסמך כספת ---------- */
 
-  T.forDoc = function (doc) {
+  /* `wide` — הדף הרחב של פס המסמך. נשמר בנפרד מהדף הקטן. */
+  T.forDoc = function (doc, wide) {
     var f = (doc.files || [])[0];
     if (!f) return Promise.resolve({ none: true });
-    var id = 'thumb:' + (f.blobId || (f.src ? f.src + ':' + f.driveFileId : doc.id));
+    var id = (wide ? 'thumb:wide:' : 'thumb:') + (f.blobId || (f.src ? f.src + ':' + f.driveFileId : doc.id));
     return once(id, function () {
       return DB.blob(id).then(function (hit) {
         if (hit) return answer(id, hit);
@@ -65,7 +66,7 @@
           return null;
         }).then(function (rec) {
           if (!rec) return { offline: true };
-          return UI.thumbnail(rec.data, rec.mime || f.mime).then(function (b) {
+          return UI.thumbnail(rec.data, rec.mime || f.mime, wide).then(function (b) {
             return remember(id, doc.id, b).then(function (r) { return answer(id, r); });
           });
         });

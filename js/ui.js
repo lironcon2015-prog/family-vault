@@ -154,14 +154,18 @@
      המקום היחיד במסך הבית שבו הקשת החמה נוגעת בישות עצמה. */
   UI.avatar = function (entity, size, ring) {
     var e = entity || { name: '?', color: '#8D929B' };
+    /* בעיצוב הקיר אותו צילום מלווה את הישות גם ברשימות. DEC-55 */
+    var photo = entity && entity.id && window.Wall && window.Wall.on() ? window.Wall.photoOf(entity) : null;
     var style = 'background:' + (e.color || '#8D929B');
     if (size) style += ';width:' + size + 'px;height:' + size + 'px;font-size:' +
                        Math.round(size * 0.38) + 'px';
     var box = U.el('span', {
-      class: 'av' + (e.avatarImage ? ' av-img' : '') + (ring ? ' ring-' + ring : ''),
+      class: 'av' + (photo || e.avatarImage ? ' av-img' : '') + (ring ? ' ring-' + ring : ''),
       style: style
     });
-    if (e.avatarImage) {
+    if (photo) {
+      box.appendChild(U.el('img', { src: photo.src, alt: '', style: 'object-position:' + photo.face }));
+    } else if (e.avatarImage) {
       var img = U.el('img', { src: e.avatarImage, alt: '' });
       /* המסגרת שנבחרה. ברירת המחדל היא מרכז — וזה בדיוק מה שאווטאר
          שנשמר לפני שהבורר היה קיים כבר נראה, ולכן הוא אינו משתנה. */
@@ -586,6 +590,7 @@
 
     container.addEventListener('pointerdown', function (e) {
       var el = e.target.closest ? e.target.closest(opts.itemSelector) : null;
+      if (opts.when && !opts.when()) return;
       if (!el || !container.contains(el)) return;
       startX = e.clientX; startY = e.clientY;
       pointerX = e.clientX; pointerY = e.clientY;
@@ -1089,8 +1094,12 @@
   UI.THUMB_W = 120;
   UI.THUMB_H = 160;
 
-  function cropTop(src, sw, sh) {
-    var W = UI.THUMB_W, H = UI.THUMB_H;
+  /* אותו דף, לפס במסך הישות: רחב, וחד גם כשהוא נפתח. DEC-55 */
+  UI.BAND_W = 720;
+  UI.BAND_H = 456;
+
+  function cropTop(src, sw, sh, wide) {
+    var W = wide ? UI.BAND_W : UI.THUMB_W, H = wide ? UI.BAND_H : UI.THUMB_H;
     var scale = Math.max(W / sw, H / sh);
     var c = U.el('canvas');
     c.width = W; c.height = H;
@@ -1104,7 +1113,7 @@
     });
   }
 
-  UI.thumbnail = function (blob, mime) {
+  UI.thumbnail = function (blob, mime, wide) {
     if (!blob) return Promise.resolve(null);
     if ((mime || blob.type) === 'application/pdf') {
       return loadPdfjs().then(function (lib) {
@@ -1116,21 +1125,21 @@
       }).then(function (pdf) {
         return pdf.getPage(1).then(function (pg) {
           var base = pg.getViewport({ scale: 1 });
-          var vp = pg.getViewport({ scale: (UI.THUMB_W * 2) / base.width });
+          var vp = pg.getViewport({ scale: (wide ? UI.BAND_W : UI.THUMB_W * 2) / base.width });
           var c = U.el('canvas');
           c.width = Math.round(vp.width); c.height = Math.round(vp.height);
           var ctx = c.getContext('2d');
           ctx.direction = 'ltr';
           return pg.render({ canvasContext: ctx, viewport: vp }).promise.then(function () {
             pdf.destroy();
-            return cropTop(c, c.width, c.height);
+            return cropTop(c, c.width, c.height, wide);
           });
         });
       }).catch(function () { return null; });
     }
     if (typeof createImageBitmap !== 'function') return Promise.resolve(null);
     return createImageBitmap(blob).then(function (bm) {
-      return cropTop(bm, bm.width, bm.height).then(function (out) {
+      return cropTop(bm, bm.width, bm.height, wide).then(function (out) {
         if (bm.close) bm.close();
         return out;
       });

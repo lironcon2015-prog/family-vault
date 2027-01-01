@@ -4,7 +4,7 @@
    Node מול DriveApp מזויף, וכל בקשה של הדפדפן לכתובת הגשר עוברת ל-`doPost`
    שלו. כך נבדק גם מה שהדפדפן אינו רואה — שהגשר אינו מוציא עסקאות מקובץ
    הגיבוי של התקציב, ושאינו מוריד קובץ מחוץ לתיקיית המסמכים שלו. */
-import { unfold } from './ui.mjs';
+import { unfold, classic } from './ui.mjs';
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -253,7 +253,12 @@ const linked = await p.evaluate(() => window.DB.get('entities', 'e-home'));
 t('הישות נושאת את הקישור', linked.link && linked.link.source === 'homebudget');
 
 console.log('\n— הישות המקושרת —');
+await classic(p);
+await p.waitForSelector('.lsec-h');
 t('שני מדפים: בכספת ומהתקציב', await p.isVisible('.lsec-h >> text=בכספת') && await p.isVisible('.lsec-h >> text=מהתקציב'));
+await classic(p, 'wall');
+await p.waitForSelector('.scr-ent .lmirror');
+t('ובקיר — המסמכים על הצילום והתקציב מתחתיהם', await p.isVisible('.scr-ent .lsec-h >> text=מהתקציב'));
 t('הקבוצות מוצגות מקופלות, עם מספר', (await p.locator('.lgrp').count()) === 5 && (await p.locator('.ldoc').count()) === 0);
 await p.click('.lgrp[data-cat="voucher"]');
 t('פתיחת קבוצה מציגה את המסמכים שלה', (await p.locator('.ldoc').count()) === 2);
@@ -285,9 +290,13 @@ await shot('search');
 await p.fill('.lmirror .search-i', '');
 
 await p.evaluate(() => { location.hash = '#/entities'; });
+await classic(p);
 await p.waitForSelector('.atile');
 await shot('home');
 t('באריח בלוח הנכסים יש תג "התקציב"', await p.isVisible('.atile-link >> text=התקציב'));
+await classic(p, 'wall');
+await p.click('.st[data-id="e-home"]');
+t('ובקיר מספר המסמכים כולל את התקציב', /\d+ מסמכים/.test(await p.textContent('.st.on .st-c')), await p.textContent('.st.on .st-c'));
 
 console.log('\n— מסמך במראה —');
 const before = count('A:linkDownload');
@@ -331,7 +340,7 @@ await p.waitForSelector('.lmirror');
 t('במדף "בכספת" — המסמך החדש', await p.isVisible('.dcard >> text=ערבות בנקאית 4'));
 await p.waitForSelector('.dcard .th img');
 await shot('thumbs-vault');
-t('ומסמך כספת עם קובץ מקבל דף קטן, שנגזר במכשיר', (await p.locator('.dcard .th-l img').count()) === 1);
+t('ומסמך כספת עם קובץ מקבל דף קטן, שנגזר במכשיר', (await p.locator('.dcard .th img').count()) === 1);
 t('ובקבוצה במראה — "1 מתוך 1 בכספת"', await p.isVisible('.lgrp[data-cat="guarantee"] >> text=1 מתוך 1 בכספת'));
 await p.evaluate(id => { location.hash = '#/doc/' + id; }, promoted.id);
 await p.waitForSelector('text=הקובץ נשאר באפליקציית התקציב ולא הועלה שוב');

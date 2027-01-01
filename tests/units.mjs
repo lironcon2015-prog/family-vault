@@ -377,12 +377,16 @@ const noIfs2 = await page.evaluate(() =>
   fetch('/js/forms.js').then(r => r.text()).then(src =>
     window.DOC_TYPES.all().map(t => t.key).filter(k => new RegExp("['\"]" + k + "['\"]").test(src))));
 t('forms.js אינו מזכיר אף מפתח סוג מסמך', noIfs2.length === 0, noIfs2.join(','));
+const noIfs3 = await page.evaluate(() =>
+  fetch('/js/wall.js').then(r => r.text()).then(src =>
+    window.DOC_TYPES.all().map(t => t.key).filter(k => new RegExp("['\"]" + k + "['\"]").test(src))));
+t('wall.js אינו מזכיר אף מפתח סוג מסמך', noIfs3.length === 0, noIfs3.join(','));
 
 console.log('\n— שמות פונקציה כפולים —');
 /* פונקציה שמוגדרת פעמיים באותו מודול דורסת את הראשונה בשקט: ההגדרה
    השנייה של docSub ב-0.22.0 שינתה את רשימות החיפוש והתפוגות. */
 const dupes = await page.evaluate(() => Promise.all(
-  ['/js/screens.js', '/js/forms.js', '/js/ui.js', '/js/app.js', '/js/versions.js', '/js/expiry.js']
+  ['/js/screens.js', '/js/wall.js', '/js/forms.js', '/js/ui.js', '/js/app.js', '/js/versions.js', '/js/expiry.js']
     .map(f => fetch(f).then(r => r.text()).then(src => {
       const names = [...src.matchAll(/^  function (\w+)\s*\(/gm)].map(m => m[1]);
       return names.filter((n, i) => names.indexOf(n) !== i).map(n => f + ':' + n);

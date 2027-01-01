@@ -1,4 +1,4 @@
-import { fab, unfold } from './ui.mjs';
+import { fab, unfold, classic, enterFirst } from './ui.mjs';
 import { chromium } from 'playwright';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:8777/index.html';
@@ -50,7 +50,7 @@ async function newEntity(name, type) {
 await newEntity('ליאור', 'person');
 await newEntity('מאזדה 3', 'vehicle');
 await newEntity('הבית', 'home');
-t('שלוש ישויות נוצרו', (await page.locator('.card').count()) === 3);
+t('שלוש ישויות נוצרו', (await page.locator('.ecard').count()) === 3);
 
 // ---------- manual doc ----------
 console.log('\n— מסמך ידני —');
@@ -122,8 +122,8 @@ t('נוצר מסמך מכל אחד מ-14 הסוגים', made === 14, String(made
 
 // passport must not offer files
 await page.click('.nav-i[data-hash="#/entities"]');
-await page.click('.card >> nth=0');
-const titles = await page.$$eval('.card-t', e => e.map(x => x.textContent));
+await enterFirst(page);
+const titles = await page.$$eval('.dcard .card-t', e => e.map(x => x.textContent));
 t('כרטיסי הישות מציגים מסמכים', titles.length > 0);
 
 // ---------- search ----------
@@ -180,15 +180,20 @@ t('הדלי "תקין" מקופל מאחורי שורה אחת', homeText.includ
 // הבאנר היומי עבר עם מסך הבית — בלעדיו מנוע התפוגה מאבד את המשטח בפתיחה
 t('אין באנר תפוגה במסך התפוגות עצמו', !homeText.includes('דורשים טיפול'));
 await page.goto(BASE + '#/entities');
-await page.waitForSelector('.card');
-t('הבאנר יושב במסך הבית', (await page.textContent('.scr')).includes('דורש'),
+await page.waitForSelector('.ecard');
+t('מספר המסמכים לטיפול כתוב בלשונית', /^\d+ לטיפול$/.test(await page.textContent('.nav-i[data-hash="#/expiries"]')),
+  await page.textContent('.nav-i[data-hash="#/expiries"]'));
+await classic(page);
+t('ובעיצוב הקודם — בשורת המצב במסך הבית', (await page.textContent('.scr')).includes('דורש'),
   (await page.textContent('.scr')).slice(0, 90));
+await classic(page, 'wall');
 
 // ---------- files: all four routes ----------
 console.log('\n— ארבעת מסלולי הקלט —');
 await page.click('.nav-i[data-hash="#/entities"]');
-await page.click('.card >> nth=0');
-await page.click('.card >> nth=0');
+await enterFirst(page);
+await page.click('.dcard .dh >> nth=0');
+await page.click('.dact:has-text("כל הפרטים")');
 await page.waitForSelector('.files');
 const [chooser] = await Promise.all([
   page.waitForEvent('filechooser'),
@@ -281,8 +286,8 @@ t('הדבקה לתוך היעד נקלטת', pastedIn === true);
 // ---------- persistence ----------
 console.log('\n— התמדה ואופליין —');
 await page.goto(BASE + '#/entities');
-await page.waitForSelector('.card');
-const afterReload = await page.locator('.card').count();
+await page.waitForSelector('.ecard');
+const afterReload = await page.locator('.ecard').count();
 t('רענון דף שומר את הישויות', afterReload === 3, String(afterReload));
 const docCount = await page.evaluate(() => window.DB.listDocs().then(d => d.length));
 t('רענון דף שומר את המסמכים', docCount >= 12, String(docCount));
@@ -296,6 +301,9 @@ console.log('\n— הגדרות —');
 await page.goto(BASE + '#/settings');
 await page.waitForSelector('.sect');
 await unfold(page);
+t('בקיר אין בורר פלטה — אין לו שם מה לשנות', !(await page.isVisible('.seg-sw')));
+await page.click('.seg-b:has-text("הקודם")');
+await page.waitForSelector('.seg-sw');
 await page.click('.seg-b >> nth=2');                       // palette C
 await page.waitForTimeout(120);
 t('החלפת פלטה משנה data-pal', (await page.getAttribute('html', 'data-pal')) === 'c');

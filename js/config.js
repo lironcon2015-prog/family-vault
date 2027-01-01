@@ -71,7 +71,7 @@
 
     DEFAULT_PALETTE: 'a',
     DEFAULT_TYPEFACE: 'assistant',
-    DEFAULT_SKIN: 'base',
+    DEFAULT_SKIN: 'wall',
     DEFAULT_AUTOLOCK_MINUTES: 5,
 
     /* מפתחות settings — SPEC §3.5 */
@@ -101,11 +101,13 @@
       lastNoticeSig: 'lastNoticeSig',
       linkCache: 'linkCache',
       reorderHintSeen: 'reorderHintSeen',
-      skin: 'skin'
+      /* שם חדש לאותה הגדרה: מי שבחר עיצוב לפני הקיר מתחיל ממנו, והישנים
+         נשארים לבחירה. DEC-55 */
+      skin: 'design'
     },
 
     /* המפתחות היחידים שממורים ל-localStorage — SPEC §3.5 */
-    MIRRORED: ['palette', 'typeface', 'skin'],
+    MIRRORED: ['palette', 'typeface', 'design'],
     LS_PREFIX: 'fv.',
 
     /* `group` הוא העמודה שקובעת איפה הסוג מוצג במסך הבית. DEC-39.
@@ -132,6 +134,21 @@
       '#8A5A5A', '#5B6480', '#7E6B3F', '#5F7370'
     ],
 
+    /* הצילומים של הקיר — DEC-55. `types` הם סוגי הישויות שהצילום מתאים
+       להם. `y` מיישר את הצילום ברצועה סגורה, `o` ברצועה פתוחה, ו-`face` בעיגול.
+       צילום חדש הוא קובץ ב-photos/, שורה כאן ושורה ב-sw.js. */
+    PHOTOS: [
+      { key: 'person-1',  src: 'photos/person-1.jpg',  label: 'כובע סרוג',     types: ['person'], y: '0%', face: '50% 12%' },
+      { key: 'person-2',  src: 'photos/person-2.jpg',  label: 'צעיף כחול',     types: ['person'], y: '0%', face: '50% 30%' },
+      { key: 'person-3',  src: 'photos/person-3.jpg',  label: 'קפוצ׳ון',       types: ['person'], y: '0%', face: '50% 30%' },
+      { key: 'person-4',  src: 'photos/person-4.jpg',  label: 'מול ההר',       types: ['person'], y: '0%', face: '50% 60%' },
+      { key: 'person-5',  src: 'photos/person-5.jpg',  label: 'אור שקיעה',     types: ['person'], y: '0%', face: '50% 25%' },
+      { key: 'vehicle-1', src: 'photos/vehicle-1.jpg', label: 'הגה',           types: ['vehicle', 'other'], y: '-16%', face: '50% 55%' },
+      { key: 'vehicle-2', src: 'photos/vehicle-2.jpg', label: 'חזית',          types: ['vehicle', 'other'], y: '-45%', o: '-26%', face: '50% 62%' },
+      { key: 'home-1',    src: 'photos/home-1.jpg',    label: 'דלת ירוקה',     types: ['home', 'other'], y: '-16%', face: '50% 40%' },
+      { key: 'home-2',    src: 'photos/home-2.jpg',    label: 'פרחים במרפסת',  types: ['home', 'other'], y: '-16%', face: '50% 40%' }
+    ],
+
     PALETTES: [
       { key: 'a', label: 'אינדיגו־חציל', swatch: '#4A4080' },
       { key: 'b', label: 'פטרול עמוק',   swatch: '#1F5350' },
@@ -146,7 +163,8 @@
     /* DEC-53: עיצובים לבחירה. אותו DOM, ו-CSS אחר לכל אחד — `data-skin`
        על השורש. עיצוב חדש הוא שורה כאן ובלוק ב-style.css. */
     SKINS: [
-      { key: 'base',  label: 'נוכחי' },
+      { key: 'wall',  label: 'הקיר' },
+      { key: 'base',  label: 'הקודם' },
       { key: 'dark',  label: 'ראש כהה' },
       { key: 'cards', label: 'קלפים צבעוניים' },
       { key: 'mono',  label: 'מינימליסטי' }

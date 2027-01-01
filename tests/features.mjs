@@ -1,6 +1,6 @@
 /* features.mjs — עשרת התיקונים של 0.9.0.
    כל בדיקה כאן נכתבה מול באג מדווח, ולא מול קוד שנכתב. */
-import { fab, unfold, fileMenu } from './ui.mjs';
+import { fab, unfold, fileMenu, classic } from './ui.mjs';
 import { chromium } from 'playwright';
 const BASE = process.env.BASE || 'http://127.0.0.1:8777/index.html';
 const SP = process.env.FIXTURES || '.';
@@ -19,6 +19,9 @@ page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
 
 await page.goto(BASE);
 await page.waitForSelector('.scr-title');
+/* הדף הזה בודק את מסך הבית ומסך הישות של העיצוב הקודם (DEC-39, DEC-52).
+   הקיר נבדק ב-wall.mjs, ושאר הדפים כאן רצים עליו. */
+await classic(page);
 
 /* המסגרת נמדדת ולא נקראת מ-CSS. המנגנון הוא גאומטריה מפורשת (DEC-46),
    ובדיקה שקוראת מחרוזת סגנון בודקת את המימוש; מה שצריך להיבדק הוא מה
@@ -2185,7 +2188,7 @@ p5.on('pageerror', e => errs5.push(e.message));
 p5.on('console', m => { if (m.type() === 'error') errs5.push(m.text()); });
 await p5.goto(BASE);
 await p5.waitForSelector('.scr-title');
-t('ברירת המחדל היא העיצוב הנוכחי', (await p5.getAttribute('html', 'data-skin')) === 'base');
+t('ברירת המחדל היא הקיר', (await p5.getAttribute('html', 'data-skin')) === 'wall');
 await p5.evaluate(async () => {
   await window.DB.saveEntity({ id: 'sk-p', type: 'person', name: 'דנה', color: '#4A4080', sortOrder: 1000 });
   await window.DB.saveEntity({ id: 'sk-v', type: 'vehicle', name: 'רכב', color: '#3E5C76', sortOrder: 2000 });
@@ -2196,10 +2199,11 @@ await p5.evaluate(async () => {
     issueDate: null, expiryDate: '2029-06-01', files: [], source: 'manual', notes: '', supersededBy: null, deleted: 0 }, []);
   location.hash = '#/entities'; await window.App.render();
 });
+await classic(p5);
 await p5.waitForSelector('.atile');
 const baseHidden = await p5.evaluate(() => ['.atile .days', '.atile-plate'].map(s =>
   getComputedStyle(document.querySelector(s)).display));
-t('בעיצוב הנוכחי ספירת הימים והלוחית מוסתרות', baseHidden.every(d => d === 'none'), baseHidden.join());
+t('בעיצוב הקודם ספירת הימים והלוחית מוסתרות', baseHidden.every(d => d === 'none'), baseHidden.join());
 
 await p5.goto(BASE + '#/settings');
 await p5.waitForSelector('.sect');
@@ -2207,7 +2211,7 @@ await unfold(p5);
 await p5.click('.seg-b:has-text("קלפים צבעוניים")');
 await p5.waitForTimeout(200);
 t('בחירה בהגדרות מחילה את העיצוב מיד', (await p5.getAttribute('html', 'data-skin')) === 'cards');
-t('ונשמרת למראה המקומי', (await p5.evaluate(() => localStorage.getItem('fv.skin'))) === 'cards');
+t('ונשמרת למראה המקומי', (await p5.evaluate(() => localStorage.getItem('fv.design'))) === 'cards');
 await p5.reload();
 await p5.waitForSelector('.scr-title');
 t('ונטענת מחדש לפני הציור', (await p5.getAttribute('html', 'data-skin')) === 'cards');
@@ -2258,6 +2262,7 @@ await p6.evaluate(async () => {
     expiryDate: day(-3), files: [], fields: [f('insurer', 'חברת ביטוח', 'text', 'הראל')] }, []);
   await window.App.render();
 });
+await classic(p6);
 await p6.waitForSelector('.ecard');
 t('בראש הבית אין "+" שני שמתחרה ב-FAB', (await p6.locator('.scr-actions [aria-label*="הוספ"]').count()) === 0);
 t('ההוספה כתובה במילה, בשתי הקבוצות', (await p6.locator('.egroup .add-ent:has-text("הוספה")').count()) === 2);
@@ -2284,6 +2289,7 @@ await p6.evaluate(() => { location.hash = '#/entity/u-v'; });
 await p6.waitForSelector('.dcard');
 t('מסמך תקין אומר את התוקף פעם אחת', await p6.evaluate(() =>
   document.querySelector('.dcard[data-id="u-ok"] .chip') === null));
+await classic(p6, 'wall');
 await p6.evaluate(() => { location.hash = '#/doc/u-past'; });
 await p6.waitForSelector('#doc-renew');
 t('במסמך שפג, החידוש יושב מעל השדות', await p6.evaluate(() =>

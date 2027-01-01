@@ -21,10 +21,10 @@
   /* הפריט הימני ביותר הוא מסך הבית — לשם מגיע האגודל הימני.
      "העתקה מהירה" נשארת צמודה ל-FAB: היא הפעולה השנייה בתדירותה. */
   var TABS = [
-    { hash: '#/entities', icon: 'i-users',    label: 'משפחה' },
+    { hash: '#/entities', icon: 'i-users',    label: 'משפחה', wall: 'הקיר' },
     { hash: '#/quick',    icon: 'i-search',   label: 'חיפוש' },
     { hash: null,         gap: true },
-    { hash: '#/expiries', icon: 'i-calendar', label: 'תפוגות' },
+    { hash: '#/expiries', icon: 'i-calendar', label: 'תפוגות', due: true },
     { hash: '#/settings', icon: 'i-settings', label: 'הגדרות' }
   ];
 
@@ -108,12 +108,16 @@
     App.swap(fallback || '#/' + C.HOME);
   };
 
+  /* הקיר הוא עיצוב עם מסך בית ומסך ישות משלו. השאר משותפים. DEC-55 */
+  function wall() { return window.Wall.on(); }
+  function home() { return wall() ? window.Wall.home() : Screens.entities(); }
+
   function screenFor(parts) {
     switch (parts[0]) {
       case 'quick':    return Screens.quick();
-      case 'entities': return Screens.entities();
+      case 'entities': return home();
       case 'expiries': return Screens.expiries();
-      case 'entity':   return Screens.entity(parts[1]);
+      case 'entity':   return wall() ? window.Wall.entity(parts[1]) : Screens.entity(parts[1]);
       case 'settings': return Screens.settings();
       case 'chat':     return Screens.chat();
       case 'linked':   return Screens.linkedDoc(parts[1], decodeURIComponent(parts[2] || ''));
@@ -121,7 +125,7 @@
         if (parts[1] === 'new') return Screens.docForm(null);
         if (parts[2] === 'edit') return Screens.docForm(parts[1]);
         return Screens.doc(parts[1]);
-      default:         return Screens[C.HOME]();
+      default:         return C.HOME === 'entities' ? home() : Screens[C.HOME]();
     }
   }
 
@@ -134,9 +138,11 @@
   App.render = function () {
     return Screens.reload().then(function () {
       var parts = parse();
+      var was = root.firstElementChild;
       U.clear(root).appendChild(screenFor(parts));
       paintNav(parts);
       root.scrollTop = 0;
+      window.Wall.settle(was, root.firstElementChild);
     });
   };
 
@@ -159,8 +165,14 @@
     var active = '#/' + (parts[0] || C.HOME);
     /* מסך פנימי משאיר את הלשון הראשית מודגשת */
     if (['entity', 'doc', 'chat', 'linked'].indexOf(parts[0]) !== -1) active = '#/entities';
-    nav.querySelectorAll('.nav-i').forEach(function (b) {
+    var due = wall() ? window.Wall.due() : 0;
+    nav.querySelectorAll('.nav-i').forEach(function (b, i) {
+      var t = TABS.filter(function (x) { return !x.gap; })[i];
       var on = b.dataset.hash === active;
+      /* בקיר אין שורת מצב, ולכן הלשונית עצמה אומרת כמה מחכים */
+      b.lastChild.textContent = !wall() ? t.label
+        : t.due && due ? due + ' לטיפול' : t.wall || t.label;
+      b.classList.toggle('due', !!(t.due && due));
       b.classList.toggle('on', on);
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
@@ -177,13 +189,17 @@
         class: 'nav-i', type: 'button', dataset: { hash: t.hash }
         /* האייקון עטוף, כדי שלטאב הפעיל תהיה כרית ולא רק צבע */
       }, [U.el('i', {}, U.icon(t.icon, 22)), U.el('span', { text: t.label })]);
-      b.addEventListener('click', function () { location.hash = t.hash; });
+      b.addEventListener('click', function () {
+        /* הלשונית "הקיר" היא הקיר כולו, גם כשרצועה נשארה פתוחה */
+        if (t.wall && wall() && window.Wall.reset() && App.at() === t.hash) return App.render();
+        location.hash = t.hash;
+      });
       nav.appendChild(b);
     });
 
     var fab = U.el('button', {
       class: 'fab', type: 'button', 'aria-label': 'הוספת מסמך'
-    }, U.icon('i-plus', 28));
+    }, [U.icon('i-plus', 28), U.icon('i-camera', 25)]);
     fab.addEventListener('click', function () { Screens.addSheet(); });
 
     syncDot = U.el('span', { class: 'syncdot', role: 'status' });

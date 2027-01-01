@@ -461,13 +461,19 @@
   Screens.saveOrder = function (els) {
     var ids = els.map(function (el) { return el.dataset.id; });
     var wrote = 0;
-    return Promise.all(ids.map(function (id, i) {
+    var moved = ids.some(function (id, i) {
       var e = state.byId[id];
-      if (!e || e.sortOrder === (i + 1) * 1000) return null;
-      e.sortOrder = (i + 1) * 1000;
-      wrote++;
-      return DB.saveEntity(e);
-    })).then(function () {
+      return e && e.sortOrder !== (i + 1) * 1000;
+    });
+    return (moved ? window.Wall.pin() : Promise.resolve()).then(function () {
+      return Promise.all(ids.map(function (id, i) {
+        var e = state.byId[id];
+        if (!e || e.sortOrder === (i + 1) * 1000) return null;
+        e.sortOrder = (i + 1) * 1000;
+        wrote++;
+        return DB.saveEntity(e);
+      }));
+    }).then(function () {
       if (wrote) {
         UI.toast('הסדר נשמר');
         S.set(C.K.reorderHintSeen, true);
@@ -548,27 +554,28 @@
 
     /* גרסאות שנדחקו נשמרות ומוצגות מקופלות. "המסמך הקודם יישמר במערכת,
        אבל המסמך המוצג הוא תמיד העדכני" — שתי המחציות של אותו משפט. */
-    if (old.length) {
-      var open = false;
-      var list = U.el('div');
-      var fold = U.el('button', { class: 'fold', type: 'button', 'aria-expanded': 'false' }, [
-        U.el('span', { text: 'גרסאות קודמות · ' + U.count(old.length, 'מסמך אחד', 'מסמכים') }),
-        U.icon('i-chevron', 18)
-      ]);
-      fold.addEventListener('click', function () {
-        open = !open;
-        fold.setAttribute('aria-expanded', String(open));
-        fold.classList.toggle('open', open);
-        U.clear(list);
-        if (open) old.forEach(function (d) { list.appendChild(Screens.docTypeCard(d, true)); });
-      });
-      wrap.appendChild(fold);
-      wrap.appendChild(list);
-    }
+    if (old.length) wrap.appendChild(Screens.oldFold(old));
 
     if (lsrc) wrap.appendChild(Screens.linkMirror(e, lsrc));
 
     return wrap;
+  };
+
+  Screens.oldFold = function (old) {
+    var open = false;
+    var list = U.el('div');
+    var fold = U.el('button', { class: 'fold', type: 'button', 'aria-expanded': 'false' }, [
+      U.el('span', { text: 'גרסאות קודמות · ' + U.count(old.length, 'מסמך אחד', 'מסמכים') }),
+      U.icon('i-chevron', 18)
+    ]);
+    fold.addEventListener('click', function () {
+      open = !open;
+      fold.setAttribute('aria-expanded', String(open));
+      fold.classList.toggle('open', open);
+      U.clear(list);
+      if (open) old.forEach(function (d) { list.appendChild(Screens.docTypeCard(d, true)); });
+    });
+    return U.el('div', { class: 'old-fold' }, [fold, list]);
   };
 
   /* סדר המסמכים בתוך ישות. `sortOrder` כשיש, ואחרת האחרון שנגעו בו —
@@ -1158,6 +1165,8 @@
         .catch(function (e) { UI.toast(e.message); return null; });
     });
   }
+
+  Screens.fileRec = fileRec;
 
   Screens.doc = function (id) {
     var doc = state.docs.filter(function (d) { return d.id === id; })[0];
@@ -1906,7 +1915,9 @@
           ok: 'מחיקה', danger: true
         }).then(function (yes) {
           if (!yes) return;
-          DB.deleteEntity(entity.id).then(function () {
+          window.Wall.pin().then(function () {
+            return DB.deleteEntity(entity.id);
+          }).then(function () {
             sheet.close();
             UI.toast('נמחק');
             /* אותו כלל כמו במסמך מחוק — הרשומה מוחלפת ולא נדחפת */
@@ -2336,7 +2347,9 @@
 
       segRow('עיצוב', C.SKINS.map(function (k) {
         return { key: k.key, label: k.label };
-      }), S.get(C.K.skin), function (k) { S.set(C.K.skin, k); }),
+      }), S.get(C.K.skin), function (k) {
+        S.set(C.K.skin, k).then(window.App.render);
+      }),
 
       segRow('כתב', C.TYPEFACES.map(function (t) {
         return { key: t.key, label: t.label };

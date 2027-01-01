@@ -25,3 +25,19 @@ export async function fileMenu(page, action) {
   await page.waitForSelector('.routes');
   if (action) await page.click(`.route:has-text("${action}")`);
 }
+
+/* העיצוב שלפני הקיר (DEC-55). מסך הבית ומסך הישות שלו נשארו לבחירה
+   בהגדרות, והבדיקות שלהם רצות עליו ולא על ברירת המחדל. */
+export async function classic(page, skin = 'base') {
+  await page.evaluate(k => window.Settings.set(window.CONFIG.K.skin, k).then(() => window.App.render()), skin);
+}
+
+/* בקיר: נגיעה ראשונה פותחת את הרצועה, השנייה נכנסת לישות */
+export async function enterFirst(page) {
+  await page.click('.st >> nth=0');
+  await page.waitForSelector('.st.on');
+  await page.waitForTimeout(450);
+  await page.click('.st.on');
+  await page.waitForSelector('.scr-ent');
+  await page.waitForTimeout(550);
+}

@@ -6,20 +6,20 @@
      ספארי מתעלם מ-user-scalable, ולכן js/app.js:Zoom חוסם גם את המחוות. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#F6F5F2">
+<meta name="theme-color" content="#FFFFFF">
 <title>התיק המשפחתי</title>
 
 <!-- מראת localStorage: מציבה פלטה וכתב לפני ה-CSS, אחרת כל טעינה
      נפתחת בהבזק של פלטת ברירת המחדל. SPEC §3.5 -->
-<script>window._BUNDLE_VERSION = '0.24.0';</script>
+<script>window._BUNDLE_VERSION = '0.25.0';</script>
 <script>
 (function () {
   var r = document.documentElement;
-  var pal = 'a', font = 'assistant', skin = 'base';
+  var pal = 'a', font = 'assistant', skin = 'wall';
   try {
     pal = localStorage.getItem('fv.palette') || pal;
     font = localStorage.getItem('fv.typeface') || font;
-    skin = localStorage.getItem('fv.skin') || skin;
+    skin = localStorage.getItem('fv.design') || skin;
   } catch (e) { /* גלישה פרטית */ }
   r.setAttribute('data-pal', pal);
   r.setAttribute('data-font', font);
@@ -32,7 +32,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="התיק">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234A4080' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='3.5' y='9.5' width='17' height='11' rx='3'/%3E%3Cpath d='M9 9.5V7.6a3 3 0 016 0v1.9'/%3E%3Cpath d='M3.5 13.6h17'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3CclipPath id='c'%3E%3Crect width='32' height='32' rx='7'/%3E%3C/clipPath%3E%3Cg clip-path='url(%23c)'%3E%3Crect width='32' height='32' fill='%23fff'/%3E%3Crect width='5' height='32' fill='%232a4a42'/%3E%3Crect x='6' width='14' height='32' fill='%23275369'/%3E%3Crect x='21' width='5' height='32' fill='%23b58256'/%3E%3Crect x='27' width='5' height='32' fill='%2355585b'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preload" href="fonts/assistant-hebrew.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -127,6 +127,7 @@
 <script src="js/thumbs.js"></script>
 <script src="js/forms.js"></script>
 <script src="js/screens.js"></script>
+<script src="js/wall.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

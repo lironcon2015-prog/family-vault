@@ -1,7 +1,7 @@
 /* sw.js — מעטפת אופליין.
    CACHE_VERSION חייב להיות זהה ל-version.json ול-_BUNDLE_VERSION ב-index.html.
    `node tools/bump.mjs` כותב את שלושתם, ו-tests/pwa.mjs נכשל אם הם נפרדו. */
-const CACHE_VERSION = '0.24.0';
+const CACHE_VERSION = '0.25.0';
 const CACHE_NAME = 'family-vault-' + CACHE_VERSION;
 
 /* המעטפת, הכתב, וצופה ה-PDF.
@@ -17,7 +17,10 @@ const CORE = [
   './js/db.js', './js/settings.js', './js/vault.js', './js/files.js',
   './js/mrz.js', './js/gemini.js', './js/parse.js', './js/expiry.js',
   './js/drive.js', './js/bridge.js', './js/sync.js', './js/linked.js', './js/search.js', './js/ui.js', './js/thumbs.js',
-  './js/forms.js', './js/screens.js', './js/app.js',
+  './js/forms.js', './js/screens.js', './js/wall.js', './js/app.js',
+  /* הצילומים של הקיר — בלעדיהם מסך הבית אופליין הוא רצועות אפורות */
+  './photos/person-1.jpg', './photos/person-2.jpg', './photos/person-3.jpg', './photos/person-4.jpg', './photos/person-5.jpg',
+  './photos/vehicle-1.jpg', './photos/vehicle-2.jpg', './photos/home-1.jpg', './photos/home-2.jpg',
   './lib/pdfjs/pdf.min.js', './lib/pdfjs/pdf.worker.min.js',
   ...['FoxitDingbats', 'FoxitFixed', 'FoxitFixedBold', 'FoxitFixedBoldItalic', 'FoxitFixedItalic',
       'FoxitSerif', 'FoxitSerifBold', 'FoxitSerifBoldItalic', 'FoxitSerifItalic', 'FoxitSymbol']
