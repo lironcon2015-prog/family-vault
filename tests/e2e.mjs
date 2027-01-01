@@ -1,3 +1,4 @@
+import { fab, unfold } from './ui.mjs';
 import { chromium } from 'playwright';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:8777/index.html';
@@ -39,7 +40,7 @@ t('data-pal הוצב לפני CSS', (await page.getAttribute('html', 'data-pal')
 console.log('\n— ישויות —');
 async function newEntity(name, type) {
   await page.click('.nav-i[data-hash="#/entities"]');
-  await page.click('.scr-actions .iconbtn, .empty .btn');
+  await page.click('.add-ent, .empty .btn');
   await page.waitForSelector('#e-name');
   await page.fill('#e-name', name);
   await page.selectOption('#e-type', type);
@@ -54,7 +55,7 @@ t('שלוש ישויות נוצרו', (await page.locator('.card').count()) === 
 // ---------- manual doc ----------
 console.log('\n— מסמך ידני —');
 async function newDoc(entityName, typeKey, fill, dates) {
-  await page.click('.fab');
+  await fab(page);
   await page.waitForSelector('.routes');
   await page.click('.routes .route:has-text("הזנה ידנית")');
   await page.waitForSelector('#d-type');
@@ -62,7 +63,8 @@ async function newDoc(entityName, typeKey, fill, dates) {
   const ent = ents.find(e => e.t === entityName);
   await page.selectOption('#d-entity', ent.v);
   await page.selectOption('#d-type', typeKey);
-  await page.waitForSelector('#d-title');
+  await page.waitForSelector('#d-title', { state: 'attached' });
+  await unfold(page);
   for (const [k, v] of Object.entries(fill)) await page.fill('#f-' + k, v);
   if (dates?.expiry) {
     if (!(await page.isVisible('#d-expiry'))) await page.click('.btn.ghost.wide');
@@ -229,7 +231,7 @@ t('מסלול 4 — גרירה נקלטת', dropOk === true);
 // ההדבקה חייבת להיות גלויה בגיליון ההוספה ולא רק דרך Ctrl+V
 await page.goto(BASE + '#/entities');
 await page.waitForSelector('.nav');
-await page.click('.fab');
+await fab(page);
 await page.waitForSelector('.routes');
 const routeLabels = await page.$$eval('.route-t', e => e.map(x => x.textContent));
 t('להדבקה יש כפתור משלה בגיליון ההוספה',
@@ -257,7 +259,7 @@ await page.evaluate(() => {
     value: { read: () => Promise.reject(new Error('חסום')) }
   });
 });
-await page.click('.fab');
+await fab(page);
 await page.waitForSelector('.routes');
 await page.click('.route:has-text("הדבקה")');
 await page.waitForSelector('.paste-target', { timeout: 5000 });
@@ -293,6 +295,7 @@ await ctx.setOffline(false);
 console.log('\n— הגדרות —');
 await page.goto(BASE + '#/settings');
 await page.waitForSelector('.sect');
+await unfold(page);
 await page.click('.seg-b >> nth=2');                       // palette C
 await page.waitForTimeout(120);
 t('החלפת פלטה משנה data-pal', (await page.getAttribute('html', 'data-pal')) === 'c');
@@ -301,6 +304,7 @@ const pastC = await page.evaluate(() =>
 t('פלטה C דורסת את האדום של "פג"', pastC === '#9B1C2E', pastC);
 await page.reload();
 await page.waitForSelector('.sect');
+await unfold(page);
 t('הפלטה שורדת רענון בלי הבזק', (await page.getAttribute('html', 'data-pal')) === 'c');
 await page.click('.seg-b >> nth=0');
 
@@ -334,6 +338,7 @@ t('קוד נכון פותח', await page.isVisible('.nav'));
 
 await page.goto(BASE + '#/settings');
 await page.waitForSelector('.sect');
+await unfold(page);
 await page.click('.btn.ghost.danger');
 await page.waitForSelector('.sheet-actions');
 await page.click('.sheet-actions .btn.danger');

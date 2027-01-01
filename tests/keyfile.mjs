@@ -152,7 +152,7 @@ console.log('\n— מסך ההגדרות —');
 await a.goto(BASE + '#/settings');
 await a.waitForSelector('.scr-title');
 const secTitles = await a.$$eval('.sect-h', els => els.map(e => e.textContent));
-t('יש מסגרת למפתחות', secTitles.includes('מפתחות למכשיר נוסף'), secTitles.join(' | '));
+t('יש מסגרת למפתחות', secTitles.includes('העברה למכשיר נוסף'), secTitles.join(' | '));
 const btns = await a.$$eval('.sect button', els => els.map(e => e.textContent));
 t('כפתור שליחה מוצג כשיש מה לשלוח', btns.some(b => /שליחת המפתחות שלי/.test(b)));
 t('וכפתור טעינה תמיד', btns.some(b => /טעינת קובץ מפתחות/.test(b)));

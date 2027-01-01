@@ -1,5 +1,6 @@
 /* בדיקות ג׳מיני — מול API מזויף. אף בקשה אמיתית לא יוצאת.
    מה שנבדק כאן הוא מה שאפשר לבדוק בלי מפתח: השער, המפל, והכללים. */
+import { fab, unfold } from './ui.mjs';
 import { chromium } from 'playwright';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:8777/index.html';
@@ -384,6 +385,7 @@ t('ואפס בקשות יצאו', hits.filter(u => u.includes(':generateContent'
 console.log('\n— מסך ההגדרות —');
 await page.goto(BASE + '#/settings');
 await page.waitForSelector('.sect');
+await unfold(page);
 const setText = await page.textContent('.scr');
 t('נאמר שהמסלול אופציונלי', /אופציונלי/.test(setText));
 t('ונאמר שהסריקה המקומית לא נוגעת בזה', /על המכשיר/.test(setText));
@@ -392,7 +394,7 @@ t('שני מתגי הסכמה נפרדים',
   setText.includes('שליחת טקסט מודבק') && setText.includes('שליחת צילומי מסמכים'));
 
 const before = await page.evaluate(() => window.Settings.get(window.CONFIG.K.geminiConsentImage));
-await page.click('.sect:has-text("פרסינג") .switch >> nth=1');
+await page.click('.sect[data-key="ai"] .switch >> nth=1');
 await page.waitForSelector('.sheet-actions');
 const dialog = await page.textContent('.sheet');
 t('הסכמת צילום דורשת אישור מפורש', /יישלח/.test(dialog), dialog.slice(0, 80));
@@ -418,7 +420,7 @@ await page.goto(BASE + '#/entities');
 await page.waitForSelector('.nav');
 
 async function attach() {
-  await page.click('.fab');
+  await fab(page);
   await page.waitForSelector('.routes');
   const [ch] = await Promise.all([
     page.waitForEvent('filechooser'),
@@ -436,6 +438,7 @@ const miss = await page.textContent('.sheet:has(.sheet-actions)');
 t('בלי מפתח — מסביר מה חסר במקום כפתור מת', /מפתח Gemini/.test(miss), miss.slice(0, 70));
 await page.click('.sheet-actions .btn');
 await page.waitForSelector('.sect');
+await unfold(page);
 t('ולוקח להגדרות', (await page.evaluate(() => location.hash)) === '#/settings');
 
 await page.evaluate(async () => {
@@ -488,7 +491,7 @@ t('ושדה ריק כן מתמלא', (await page.inputValue('#f-reference')) ===
 
 await page.goto(BASE + '#/entities');
 await page.waitForSelector('.nav');
-await page.click('.fab');
+await fab(page);
 await page.waitForSelector('.routes');
 await page.click('.route:has-text("הזנה ידנית")');
 await page.waitForSelector('#d-type');
@@ -571,7 +574,7 @@ await page.evaluate(async () => {
 });
 await page.goto(BASE + '#/entities');
 await page.waitForSelector('.nav');
-await page.click('.fab');
+await fab(page);
 await page.waitForSelector('.routes');
 const [ch2] = await Promise.all([
   page.waitForEvent('filechooser'),
@@ -597,7 +600,7 @@ t('הקובץ עצמו נשאר מצורף', skipScreen.includes('doc.png'));
 /* סגירת הגיליון היא דילוג — אחרת הצינור ממשיך מאחורי מסך שכבר נעלם */
 await page.goto(BASE + '#/entities');
 await page.waitForSelector('.nav');
-await page.click('.fab');
+await fab(page);
 await page.waitForSelector('.routes');
 const [ch3] = await Promise.all([
   page.waitForEvent('filechooser'),
@@ -614,7 +617,7 @@ t('Escape על הגיליון מתנהג כמו דלג', await page.isVisible('#
 plan = { '*': { status: 500 } };
 await page.goto(BASE + '#/entities');
 await page.waitForSelector('.nav');
-await page.click('.fab');
+await fab(page);
 await page.waitForSelector('.routes');
 const [ch4] = await Promise.all([
   page.waitForEvent('filechooser'),

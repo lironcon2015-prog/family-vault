@@ -1,4 +1,5 @@
 /* בדיקות מסך האישור — הצעת פרסינג, מיסוך כשלים, והצעת ישויות. */
+import { fab } from './ui.mjs';
 import { chromium } from 'playwright';
 import { writeFileSync } from 'fs';
 
@@ -64,7 +65,7 @@ async function scan(file) {
   // לצאת מהמסך הקודם קודם, אחרת #d-type של הסריקה הקודמת עדיין על המסך
   await page.goto(BASE + '#/expiries');
   await page.waitForSelector('.nav');
-  await page.click('.fab');
+  await fab(page);
   await page.waitForSelector('.routes');
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),
@@ -125,7 +126,7 @@ t('אף שדה לא מולא מקריאה שנכשלה',
   (await page.inputValue('#f-idNumber')) === '' && (await page.inputValue('#d-expiry')) === '');
 
 console.log('\n— הצעת ישויות מספח —');
-await page.click('.fab');
+await fab(page);
 await page.waitForSelector('.routes');
 await page.click('.route:has-text("הזנה ידנית")');
 await page.waitForSelector('#d-type');
@@ -150,7 +151,7 @@ t('רק הילד שסומן נוצר', ents.includes('נועם כהן') && !ents
 t('הישות המקורית נשארה', ents.includes('ליאור'));
 
 console.log('\n— שמירה בלי ליצור —');
-await page.click('.fab');
+await fab(page);
 await page.waitForSelector('.routes');
 await page.click('.route:has-text("הזנה ידנית")');
 await page.waitForSelector('#d-type');

@@ -37,11 +37,14 @@
   /* `parent` הוא ההורה הלוגי של המסך. ברוב הפעמים ההיסטוריה כבר מכילה
      אותו והכפתור פשוט חוזר; הוא נדרש כשאין היסטוריה בכלל — קישור שנפתח
      ישירות — ואז "חזור" שמוציא מהאפליקציה הוא לא מה שהמשתמש ביקש. */
-  function backHead(title, actions, parent) {
+  function backHead(title, actions, parent, guard) {
     return U.el('div', { class: 'scr-head' }, [
       U.el('button', {
         class: 'iconbtn i-flip', type: 'button', 'aria-label': 'חזרה',
-        onClick: function () { window.App.back(parent); }
+        onClick: function () {
+          if (!guard) { window.App.back(parent); return; }
+          guard(function () { window.App.back(parent); });
+        }
       }, U.icon('i-back', 22)),
       U.el('h1', { class: 'scr-title', text: title }),
       actions ? U.el('div', { class: 'scr-actions' }, actions) : null
@@ -50,7 +53,7 @@
 
   function docSub(doc) {
     var e = state.byId[doc.entityId];
-    return (e ? e.name : 'ללא ישות') + ' · ' + DT.label(doc.typeKey);
+    return (e ? e.name : 'ללא שיוך') + ' · ' + DT.label(doc.typeKey);
   }
 
   /* ספירת ימים כמספר גדול. בעיצוב הנוכחי מוסתרת — הצ׳יפ אומר את אותו
@@ -189,12 +192,12 @@
   /* ---------- העתקה מהירה ---------- */
 
   Screens.quick = function () {
-    var wrap = U.el('div', { class: 'scr' }, head('העתקה מהירה'));
+    var wrap = U.el('div', { class: 'scr' }, head('חיפוש והעתקה'));
     var rows = Search.rows(state.live, state.byId);
 
     var input = U.el('input', {
       class: 'search-i', type: 'search', inputmode: 'search',
-      placeholder: 'חיפוש בכל השדות', 'aria-label': 'חיפוש בכל השדות'
+      placeholder: 'שם, מספר, חברה או סוג מסמך', 'aria-label': 'חיפוש בכל השדות'
     });
     wrap.appendChild(U.el('div', { class: 'search' }, [U.icon('i-search'), input]));
 
@@ -205,7 +208,7 @@
       U.clear(results);
       if (heading) results.appendChild(U.el('div', { class: 'bucket-h', text: heading }));
       if (!list.length) {
-        results.appendChild(U.el('p', { class: 'muted', text: 'אין תוצאות' }));
+        results.appendChild(U.el('p', { class: 'muted', text: 'לא נמצא. אפשר לחפש שם של אדם, סוג מסמך או חלק ממספר.' }));
         return;
       }
       results.appendChild(UI.rowsCard(list.map(function (r) {
@@ -220,6 +223,17 @@
     function showRecent() {
       var rec = Search.recent(rows, S.get(C.K.recentFields));
       if (rec.length) { renderRows(rec, 'אחרונים'); return; }
+      /* לפני שיש "אחרונים": השדות שמזהים כל מסמך, כלומר מה שבאים להעתיק */
+      var seen = {};
+      var key = rows.filter(function (r) {
+        var t = DT.get(r.doc.typeKey);
+        var def = t && t.fields.filter(function (f) { return f.key === r.field.key; })[0];
+        var sig = r.doc.entityId + '|' + r.field.label + '|' + r.field.value;
+        if (!def || !def.required || !r.field.value || seen[sig]) return false;
+        seen[sig] = 1;
+        return true;
+      });
+      if (key.length) { renderRows(key, 'הפרטים העיקריים'); return; }
       U.clear(results);
       results.appendChild(UI.empty({
         icon: 'i-search',
@@ -254,17 +268,12 @@
     var wrap = U.el('div', { class: 'scr scr-home' });
 
     if (!state.entities.length) {
-      wrap.appendChild(head(home ? C.APP_NAME : 'ישויות', [
-        U.el('button', {
-          class: 'iconbtn', type: 'button', 'aria-label': 'ישות חדשה',
-          onClick: function () { Screens.entitySheet(null); }
-        }, U.icon('i-plus', 22))
-      ]));
+      wrap.appendChild(head(home ? C.APP_NAME : 'משפחה'));
       wrap.appendChild(UI.empty({
         icon: 'i-users',
-        title: 'עוד אין ישויות',
-        sub: 'ישות היא אדם, רכב או בית שהמסמכים נתלים עליו',
-        action: 'יצירת ישות',
+        title: 'של מי המסמכים?',
+        sub: 'מתחילים מאדם, רכב או בית, ואז מוסיפים לו מסמכים',
+        action: 'הוספה',
         onAction: function () { Screens.entitySheet(null); }
       }));
       return wrap;
@@ -297,14 +306,10 @@
     top.appendChild(U.el('div', { class: 'mast' }, [
       U.el('span', { class: 'mast-tile' }, U.icon('i-case', 25)),
       U.el('div', { class: 'mast-b' }, [
-        U.el('h1', { class: 'mast-t scr-title', text: home ? C.APP_NAME : 'ישויות' }),
+        U.el('h1', { class: 'mast-t scr-title', text: home ? C.APP_NAME : 'משפחה' }),
         status
       ]),
       U.el('div', { class: 'scr-actions' }, [
-        U.el('button', {
-          class: 'iconbtn', type: 'button', 'aria-label': 'ישות חדשה',
-          onClick: function () { Screens.entitySheet(null); }
-        }, U.icon('i-plus', 21)),
         U.el('button', {
           class: 'iconbtn', type: 'button', 'aria-label': 'עוזר',
           onClick: function () { location.hash = '#/chat'; }
@@ -325,7 +330,22 @@
         state.entities.filter(function (e) { return e.type === t.key; })
           .forEach(function (e) { mine.push(e); });
       });
-      if (!mine.length) return;
+      /* "הוספה" יושבת בתוך הקבוצה ופותחת את הסוג שלה. ה-FAB מוסיף מסמך
+         בלבד — שני "+" זהים לשני דברים שונים הם ניחוש. */
+      function adder(cls, text) {
+        return U.el('button', {
+          class: 'add-ent ' + cls, type: 'button',
+          onClick: function () { Screens.entitySheet(null, types[0].key); }
+        }, [U.el('i', {}, U.icon('i-plus', 22)), U.el('span', { text: text })]);
+      }
+      var names = types.map(function (t) { return t.label; });
+      var addText = 'הוספת ' + (names.length > 1
+        ? names.slice(0, -1).join(', ') + ' או ' + names[names.length - 1] : names[0]);
+
+      if (!mine.length) {
+        wrap.appendChild(adder('board-add', addText));
+        return;
+      }
 
       /* התווית נבנית מהסוגים שיש להם ישויות בפועל */
       var label = types.filter(function (t) {
@@ -347,10 +367,9 @@
       mine.forEach(function (e) { box.appendChild(Screens.entityTile(e, grp.layout)); });
 
       if (grp.layout === 'rail') {
-        box.appendChild(U.el('button', {
-          class: 'ptile-add', type: 'button', 'aria-label': 'ישות חדשה',
-          onClick: function () { Screens.entitySheet(null); }
-        }, U.icon('i-plus', 22)));
+        box.appendChild(adder('ptile-add', 'הוספה'));
+      } else {
+        box.appendChild(adder('board-add', 'הוספה'));
       }
 
       UI.reorder(box, {
@@ -364,7 +383,7 @@
     /* רמז, לא כיתוב קבוע: מוצג עד שהמחווה נעשתה פעם אחת */
     if (!S.get(C.K.reorderHintSeen)) {
       wrap.appendChild(U.el('p', { class: 'muted small hint', text:
-        'לחיצה ארוכה על ישות וגרירה משנה את סדר התצוגה בתוך הקבוצה.' }));
+        'לחיצה ארוכה וגרירה משנות את הסדר' }));
     }
 
     return wrap;
@@ -375,7 +394,7 @@
     var mine = state.live.filter(function (d) { return d.entityId === e.id; });
     var next = E.next(mine);
     var urgent = next && next.bucket !== 'ok';
-    var meta = U.count(mine.length, 'מסמך אחד', 'מסמכים');
+    var meta = mine.length ? U.count(mine.length, 'מסמך אחד', 'מסמכים') : 'אין מסמכים';
     /* ישות שהיא מראה (DEC-47) סופרת גם את מה שהמקור מחזיק — "0 מסמכים"
        על דירה עם ארבעים מסמכים בתקציב הוא שקר. */
     var lsrcT = window.Linked.of(e);
@@ -459,11 +478,11 @@
 
   Screens.entity = function (id) {
     var e = state.byId[id];
-    if (!e) return Screens.missing('הישות לא נמצאה');
+    if (!e) return Screens.missing('הפריט לא נמצא');
 
     var wrap = U.el('div', { class: 'scr' }, backHead(e.name, [
       U.el('button', {
-        class: 'iconbtn', type: 'button', 'aria-label': 'עריכת ישות',
+        class: 'iconbtn', type: 'button', 'aria-label': 'עריכת פרטים',
         onClick: function () { Screens.entitySheet(e); }
       }, U.icon('i-edit', 22))
     ], '#/entities'));
@@ -524,7 +543,7 @@
     wrap.appendChild(dbox);
     if (mine.length > 1 && !S.get(C.K.reorderHintSeen)) {
       wrap.appendChild(U.el('p', { class: 'muted small hint', text:
-        'לחיצה ארוכה על מסמך וגרירה משנה את סדר התצוגה.' }));
+        'לחיצה ארוכה וגרירה משנות את הסדר' }));
     }
 
     /* גרסאות שנדחקו נשמרות ומוצגות מקופלות. "המסמך הקודם יישמר במערכת,
@@ -584,6 +603,11 @@
     var label = DT.label(doc.typeKey);
     if (doc.title && doc.title.indexOf(label) === -1) return label;
     if (doc.expiryDate) return 'בתוקף עד ' + KINDS.get('date').format(doc.expiryDate);
+    /* בלי תאריך, מה שמבדיל בין מסמכים הוא הערך הגלוי הראשון שבו */
+    var open = (doc.fields || []).filter(function (f) {
+      return f.value && !KINDS.isSensitive(f) && doc.title.indexOf(f.value) === -1;
+    })[0];
+    if (open) return KINDS.display(open);
     return DT.hasExpiry(doc.typeKey) ? 'ללא תאריך תפוגה' : label;
   }
 
@@ -605,7 +629,7 @@
         U.el('span', { class: 'card-t', text: doc.title }),
         U.el('span', { class: 'card-s', text: docLine(doc) })
       ]),
-      (bucket && !faded) ? UI.chip(bucket, E.label(days, doc.expiryDate)) : null,
+      (bucket && bucket !== 'ok' && !faded) ? UI.chip(bucket, E.label(days, doc.expiryDate)) : null,
       faded ? U.el('span', { class: 'chip ok', text: 'גרסה קודמת' }) : null,
       faded ? null : daysEl(days),
       faded ? null : U.el('span', { class: 'card-grip', 'aria-hidden': 'true' }, U.icon('i-grip', 18))
@@ -880,7 +904,7 @@
     var L = window.Linked;
     var e = state.byId[eid];
     var src = L.of(e);
-    if (!e || !src) return Screens.missing('הישות לא נמצאה');
+    if (!e || !src) return Screens.missing('הפריט לא נמצא');
     var cache = L.cached(src.key);
     var d = cache && L.find(cache.manifest, did);
     if (!d) return Screens.missing('המסמך לא נמצא במראה. ייתכן שהוא נמחק ב' + src.app + '.');
@@ -1027,8 +1051,8 @@
 
     function paintPick() {
       U.clear(pick);
-      var opts = homes.map(function (h) { return { id: h.id, label: h.name, sub: 'ישות קיימת' }; });
-      opts.push({ id: '__new', label: (manifest && manifest.title) || src.app, sub: 'ישות חדשה' });
+      var opts = homes.map(function (h) { return { id: h.id, label: h.name, sub: 'כבר קיים' }; });
+      opts.push({ id: '__new', label: (manifest && manifest.title) || src.app, sub: 'חדש' });
       opts.forEach(function (o) {
         var c = U.el('button', { class: 'card', type: 'button', 'aria-pressed': String(o.id === choice) }, [
           U.el('span', { class: 'card-ic' }, U.icon(o.id === '__new' ? 'i-plus' : 'i-home', 20)),
@@ -1044,9 +1068,9 @@
 
     var kids = [
       U.el('p', { class: 'muted small', text:
-        'הישות תציג את המסמכים ש' + src.app + ' כבר העלתה לתיקייה "' + src.folder +
+        'המסך שלו יציג את המסמכים ש' + src.app + ' כבר העלתה לתיקייה "' + src.folder +
         '". שום קובץ לא מועלה שוב ולא משוכפל.' }),
-      status, U.el('div', { class: 'sect-h', text: 'לאיזו ישות לחבר' }), pick, err, go
+      status, U.el('div', { class: 'sect-h', text: 'למה לחבר' }), pick, err, go
     ];
     if (current) {
       var off = U.el('button', { class: 'btn ghost danger wide', type: 'button' }, 'ניתוק');
@@ -1208,6 +1232,25 @@
       days != null ? daysEl(days) : null
     ]));
 
+    /* הדרך הישירה לעדכן מסמך: הסוג, השיוך והקישור כבר ידועים, ושדות
+       שהקובץ החדש לא מכיל עוברים מהגרסה הזאת. לגרסה קודמת אין כפתור —
+       מעדכנים את העדכנית. כשהמסמך פג היא עולה לראש המסך. */
+    var due = false, renew = null;
+    if (!successor) {
+      /* מסמך שפג או עומד לפוג — זו הפעולה שהמסך קיים בשבילה */
+      due = !!doc.expiryDate &&
+        ['past', 'd30'].indexOf(E.bucket(E.daysLeft(doc.expiryDate))) !== -1;
+      renew = U.el('button', {
+        class: 'btn wide' + (due ? '' : ' ghost'), type: 'button', id: 'doc-renew',
+        onClick: function () {
+          window.App.pendingVersionOf = { id: doc.id, entityId: doc.entityId, typeKey: doc.typeKey };
+          window.App.pendingSource = 'upload';
+          window.App.pickFiles(null, false, 'version');
+        }
+      }, [U.icon('i-history', 18), U.el('span', { text: 'העלאת גרסה מעודכנת' })]);
+    }
+    if (due) { renew.classList.add('renew-top'); body.appendChild(renew); }
+
     /* שורות שדה + שורות התאריך הסינתטיות */
     var rows = (doc.fields || []).map(function (f) {
       return UI.fieldRow(f, { onCopy: function () { S.pushRecent(doc.id, f.key); } });
@@ -1255,22 +1298,7 @@
       body.appendChild(pbox);
     }
 
-    /* הדרך הישירה לעדכן מסמך: הסוג, השיוך והקישור כבר ידועים, ושדות
-       שהקובץ החדש לא מכיל עוברים מהגרסה הזאת. לגרסה קודמת אין כפתור —
-       מעדכנים את העדכנית. */
-    if (!successor) {
-      /* מסמך שפג או עומד לפוג — זו הפעולה שהמסך קיים בשבילה */
-      var due = doc.expiryDate &&
-        ['past', 'd30'].indexOf(E.bucket(E.daysLeft(doc.expiryDate))) !== -1;
-      body.appendChild(U.el('button', {
-        class: 'btn wide' + (due ? '' : ' ghost'), type: 'button', id: 'doc-renew',
-        onClick: function () {
-          window.App.pendingVersionOf = { id: doc.id, entityId: doc.entityId, typeKey: doc.typeKey };
-          window.App.pendingSource = 'upload';
-          window.App.pickFiles(null, false, 'version');
-        }
-      }, [U.icon('i-history', 18), U.el('span', { text: 'העלאת גרסה מעודכנת' })]));
-    }
+    if (renew && !due) body.appendChild(renew);
 
     body.appendChild(U.el('button', {
       class: 'btn ghost danger wide', type: 'button',
@@ -1296,6 +1324,19 @@
     return wrap;
   };
 
+  /* רשימת פעולות בשמן המלא, על דבר אחד */
+  Screens.actionSheet = function (title, acts) {
+    var sheet = UI.sheet(title, [
+      U.el('div', { class: 'routes' }, acts.map(function (a) {
+        var b = U.el('button', { class: 'route', type: 'button' }, [
+          U.icon(a.icon, 22), U.el('span', { class: 'route-t', text: a.t })
+        ]);
+        b.addEventListener('click', function () { sheet.close(); a.go(); });
+        return b;
+      }))
+    ]);
+  };
+
   Screens.filesBlock = function (doc) {
     var box = U.el('div', { class: 'files' }, U.el('div', { class: 'files-h', text: 'קבצים' }));
     (doc.files || []).forEach(function (f) {
@@ -1308,12 +1349,10 @@
         fileRec(f).then(function (rec) { if (rec) UI.viewer(rec, f.name); });
       });
 
-      function act(label, icon, fn) {
-        var b = U.el('button', { class: 'iconbtn', type: 'button', 'aria-label': label },
-          U.icon(icon, 18));
-        b.addEventListener('click', function (ev) { ev.stopPropagation(); fn(); });
-        row.appendChild(b);
-      }
+      /* שלושה אייקונים צפופים היו שלושה ניחושים, ואחד מהם מוחק. כפתור
+         אחד פותח אותם עם שם מלא. */
+      var acts = [];
+      function act(label, icon, fn) { acts.push({ t: label, icon: icon, go: fn }); }
 
       act('שיתוף הקובץ', 'i-share', function () {
         fileRec(f).then(function (rec) {
@@ -1348,10 +1387,19 @@
           });
       });
 
+      var more = U.el('button', {
+        class: 'iconbtn', type: 'button', 'aria-label': 'פעולות על ' + f.name
+      }, U.icon('i-more', 20));
+      more.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        Screens.actionSheet(f.name, acts);
+      });
+      row.appendChild(more);
       box.appendChild(row);
     });
 
-    var add = U.el('button', { class: 'btn ghost wide', type: 'button' }, 'הוספת קובץ');
+    var add = U.el('button', { class: 'btn ghost wide', type: 'button' },
+      (doc.files || []).length ? 'צירוף קובץ נוסף' : 'צירוף צילום או קובץ');
     add.addEventListener('click', function () { window.App.pickFiles(doc); });
     box.appendChild(add);
     return box;
@@ -1429,9 +1477,9 @@
       var w = U.el('div', { class: 'scr' }, backHead('מסמך חדש', null, '#/entities'));
       w.appendChild(UI.empty({
         icon: 'i-users',
-        title: 'צריך ישות אחת לפחות',
-        sub: 'מסמך נתלה על אדם, רכב או בית',
-        action: 'יצירת ישות',
+        title: 'קודם, של מי המסמך?',
+        sub: 'כל מסמך שייך לאדם, לרכב או לבית. מוסיפים אחד וממשיכים',
+        action: 'הוספה',
         onAction: function () { Screens.entitySheet(null); }
       }));
       return w;
@@ -1461,7 +1509,18 @@
     var formParent = doc ? '#/doc/' + doc.id
       : '#/entity/' + (window.App.pendingEntityId || (state.entities[0] || {}).id || '');
     var wrap = U.el('div', { class: 'scr' },
-      backHead(doc ? 'עריכת מסמך' : 'מסמך חדש', null, formParent));
+      backHead(doc ? 'עריכת מסמך' : 'מסמך חדש', null, formParent, leaveGuard));
+
+    /* מה שהוקלד או צולם ועוד לא נשמר אינו נעלם בנגיעה אחת */
+    var dirty = false;
+    function leaveGuard(go) {
+      if (!dirty && !staged.length) { go(); return; }
+      UI.confirm({
+        title: 'לצאת בלי לשמור?',
+        body: 'מה שמילאת או צירפת כאן לא יישמר.',
+        ok: 'יציאה בלי לשמור', danger: true
+      }).then(function (yes) { if (yes) go(); });
+    }
 
     var noticeBox = U.el('div');
     wrap.appendChild(noticeBox);
@@ -1506,27 +1565,30 @@
     var cropFile = doc ? (doc.files || [])[0] : staged[0];
     if (cropFile && cropFile.mime === 'application/pdf') cropFile = null;
 
+    var cropFold = null;
     if (cropFile) {
-      var cropHost = U.el('div');
-      wrap.appendChild(cropHost);
-
       var blobP = doc
         ? DB.blob(cropFile.blobId).then(function (rec) { return rec ? rec.data : null; })
         : Promise.resolve(cropFile.blob);
 
-      blobP.then(function (blob) {
-        if (!blob) return;
-        cropCtl = UI.cropper(blob,
-          { x: cropFile.focusX, y: cropFile.focusY, z: cropFile.focusZ }, {
-            defaultFocus: { x: 50, y: 0 },
-            label: 'מיקום התצוגה המקדימה',
-            /* ברגע שיש הגדלה, גם הציר הרוחבי חי — ולכן הרמז אינו
-               מבטיח יותר "למעלה ולמטה" בלבד. */
-            hint: 'גרור כדי לבחור מה יוצג, וצבוט או הזז את מחוון הגודל'
-          });
-        U.clear(cropHost);
-        cropHost.appendChild(U.el('div', { class: 'files-h', text: 'תצוגה מקדימה' }));
-        cropHost.appendChild(cropCtl.element);
+      /* מקופל: מי שבא לתקן מספר טלפון לא בא למסגר צילום. הבורר נבנה
+         רק בפתיחה, כי הוא מודד את עצמו ומסגרת מוסתרת היא ברוחב אפס. */
+      cropFold = U.el('details', { class: 'f-more', id: 'd-crop' },
+        U.el('summary', { text: 'איזה חלק מהצילום יוצג' }));
+      var cropHost = U.el('div');
+      cropFold.appendChild(cropHost);
+      cropFold.addEventListener('toggle', function () {
+        if (!cropFold.open || cropCtl) return;
+        blobP.then(function (blob) {
+          if (!blob || cropCtl) return;
+          cropCtl = UI.cropper(blob,
+            { x: cropFile.focusX, y: cropFile.focusY, z: cropFile.focusZ }, {
+              defaultFocus: { x: 50, y: 0 },
+              label: 'מיקום התצוגה המקדימה',
+              hint: 'גרור כדי לבחור מה יוצג, וצבוט או הזז את מחוון הגודל'
+            });
+          cropHost.appendChild(cropCtl.element);
+        });
       });
     }
 
@@ -1537,7 +1599,7 @@
     var hasFile = staged.length > 0 || !!(doc && (doc.files || []).length);
 
     if (hasFile) {
-      var parseBtn = U.el('button', { class: 'btn ghost wide', type: 'button' }, 'פענוח אוטומטי');
+      var parseBtn = U.el('button', { class: 'btn ghost wide', type: 'button' }, 'מילוי הפרטים מהצילום');
       parseBtn.addEventListener('click', function () {
         if (!window.Gemini.configured() || !window.Gemini.consented('image')) {
           Screens.geminiMissingSheet();
@@ -1545,7 +1607,7 @@
         }
         parseBtn.disabled = true;
         fileToParse().then(function (input) {
-          if (!input) { UI.toast('אין קובץ לפענוח'); return null; }
+          if (!input) { UI.toast('אין קובץ לקרוא'); return null; }
           return window.App.runGemini(input);
         }).then(function (p) {
           parseBtn.disabled = false;
@@ -1553,7 +1615,7 @@
           var r = form.applyProposal(p);
           if (r.mismatch) {
             showNotice(mismatchNotice(r.mismatch));
-            UI.toast('הסוג שזוהה אינו מתאים לישות');
+            UI.toast('הסוג שזוהה אינו מתאים לשיוך');
             return;
           }
           showNotice(p.notice);
@@ -1617,6 +1679,10 @@
       typeKey: vOf ? vOf.typeKey : ''
     });
     wrap.appendChild(form.element);
+    if (cropFold) wrap.appendChild(cropFold);
+    ['input', 'change'].forEach(function (ev) {
+      form.element.addEventListener(ev, function () { dirty = true; });
+    });
 
     /* ---------- עדכון של מסמך קיים ----------
        DEC-18 קבע זיהוי אוטומטי בלי דיאלוג, וזה נשאר: ההצעה מסומנת מראש.
@@ -1688,7 +1754,8 @@
     }
 
     if (!doc) {
-      wrap.appendChild(linkBox);
+      /* מיד אחרי סוג המסמך, שם השאלה עולה — ולא בתחתית, אחרי ההערות */
+      form.element.insertBefore(linkBox, form.element.lastChild);
       paintLink();
       ['input', 'change'].forEach(function (ev) {
         form.element.addEventListener(ev, function () {
@@ -1702,7 +1769,7 @@
       var ent = state.byId[form.entityId()];
       return { level: 'warn', text:
         'המסמך זוהה כ' + type.label + ', שאינו מתאים ל' +
-        (ent ? ent.name : 'ישות הזאת') + '. שנה את השיוך ונסה שוב.' };
+        (ent ? ent.name : 'שיוך הזה') + '. שנה את השיוך ונסה שוב.' };
     }
 
     /* שני המסלולים — אוטומטי ולפי דרישה — מציגים את אותה הודעה */
@@ -1712,13 +1779,16 @@
     }
 
     var err = U.el('p', { class: 'form-err', role: 'alert' });
-    wrap.appendChild(err);
-
     var save = U.el('button', { class: 'btn wide', type: 'button', id: 'doc-save' }, 'שמירה');
     save.addEventListener('click', function () {
       err.textContent = '';
       var r = form.read();
-      if (r.error) { err.textContent = r.error; return; }
+      if (r.error) {
+        err.textContent = r.error;
+        var bad = form.element.querySelector('[aria-invalid="true"]');
+        if (bad) { bad.focus({ preventScroll: true }); bad.scrollIntoView({ block: 'center' }); }
+        return;
+      }
 
       /* DEC-04: ילדים שנמצאו בספח מוצעים לפני השמירה, ברירת מחדל לא מסומן */
       var people = doc ? [] : window.Parse.peopleIn(r.value.typeKey, form.values());
@@ -1780,7 +1850,7 @@
         var msg = r.unverified
           ? U.count(r.unverified, 'נשמר · שדה אחד לאימות', 'נשמר · שדות לאימות')
           : 'נשמר';
-        if (people.length) msg += ' · ' + U.count(people.length, 'ישות נוצרה', 'ישויות נוצרו');
+        if (people.length) msg += ' · ' + U.count(people.length, 'אדם אחד נוסף', 'אנשים נוספו');
         if (plan.supersede.length) {
           msg = U.count(plan.supersede.length,
             'נשמר · הגרסה הקודמת נשמרה בצד', 'נשמר · הגרסאות הקודמות נשמרו בצד');
@@ -1793,30 +1863,29 @@
         window.App.leave('#/doc/' + r.value.id);
       });
     }
-    wrap.appendChild(save);
-
     if (!doc && staged.length) {
       wrap.appendChild(U.el('p', { class: 'muted small', text:
-        'הקבצים נשמרים רק בשמירה. יציאה מהמסך משחררת אותם.' }));
+        'הקבצים נשמרים רק בלחיצה על שמירה.' }));
     }
+    wrap.appendChild(U.el('div', { class: 'savebar' }, [err, save]));
 
     return wrap;
   };
 
   /* ---------- גיליון ישות ---------- */
 
-  Screens.entitySheet = function (entity) {
-    var form = Forms.entity(entity);
+  Screens.entitySheet = function (entity, type) {
+    var form = Forms.entity(entity, type);
     var err = U.el('p', { class: 'form-err', role: 'alert' });
 
     var actions = [
-      U.el('button', { class: 'btn wide', type: 'button' }, entity ? 'שמירה' : 'יצירה')
+      U.el('button', { class: 'btn wide', type: 'button' }, entity ? 'שמירה' : 'הוספה')
     ];
     if (entity) {
-      actions.push(U.el('button', { class: 'btn ghost danger wide', type: 'button' }, 'מחיקת ישות'));
+      actions.push(U.el('button', { class: 'btn ghost danger wide', type: 'button' }, 'מחיקת ' + entity.name));
     }
 
-    var sheet = UI.sheet(entity ? 'עריכת ישות' : 'ישות חדשה',
+    var sheet = UI.sheet(entity ? 'עריכת פרטים' : 'הוספת אדם, רכב או בית',
       [form.element, err, U.el('div', { class: 'sheet-actions col' }, actions)]);
 
     actions[0].addEventListener('click', function () {
@@ -1824,7 +1893,7 @@
       if (r.error) { err.textContent = r.error; return; }
       DB.saveEntity(r.value).then(function () {
         sheet.close();
-        UI.toast(entity ? 'נשמר' : 'הישות נוצרה');
+        UI.toast(entity ? 'נשמר' : 'נוסף');
         window.App.render();
       });
     });
@@ -1833,13 +1902,13 @@
       actions[1].addEventListener('click', function () {
         UI.confirm({
           title: 'מחיקת ' + entity.name,
-          body: 'כל המסמכים של הישות יימחקו יחד איתה.',
+          body: 'כל המסמכים והקבצים של ' + entity.name + ' יימחקו יחד. אי אפשר לבטל.',
           ok: 'מחיקה', danger: true
         }).then(function (yes) {
           if (!yes) return;
           DB.deleteEntity(entity.id).then(function () {
             sheet.close();
-            UI.toast('הישות נמחקה');
+            UI.toast('נמחק');
             /* אותו כלל כמו במסמך מחוק — הרשומה מוחלפת ולא נדחפת */
             window.App.swap('#/entities');
           });
@@ -1851,14 +1920,14 @@
   /* מסביר מה חסר ולוקח לשם, במקום כפתור שלא עושה כלום */
   Screens.geminiMissingSheet = function () {
     var noKey = !window.Gemini.configured();
-    var sheet = UI.sheet('פענוח אוטומטי', [
+    var sheet = UI.sheet('מילוי מהצילום', [
       U.el('p', { class: 'sheet-p', text: noKey
-        ? 'הפענוח האוטומטי דורש מפתח Gemini. הוא אופציונלי — בלעדיו ממלאים ידנית, וסריקת דרכון ות״ז ממשיכה לעבוד על המכשיר.'
-        : 'הפענוח שולח את הצילום לגוגל, וזה דורש הסכמה מפורשת בהגדרות.' }),
+        ? 'כדי למלא פרטים מהצילום צריך מפתח Gemini. הוא אופציונלי — בלעדיו ממלאים ידנית, וסריקת דרכון ות״ז ממשיכה לעבוד על המכשיר.'
+        : 'המילוי שולח את הצילום לגוגל, וזה דורש הסכמה מפורשת בהגדרות.' }),
       U.el('div', { class: 'sheet-actions col' }, [
         U.el('button', {
           class: 'btn wide', type: 'button',
-          onClick: function () { sheet.close(); location.hash = '#/settings'; }
+          onClick: function () { sheet.close(); Screens.toSettings('ai'); }
         }, 'להגדרות')
       ])
     ]);
@@ -1886,7 +1955,7 @@
 
     var sheet = UI.sheet('נמצאו אנשים במסמך', [
       U.el('p', { class: 'sheet-p', text:
-        'יצירת ישות מאפשרת לתלות עליהם דרכון או ביטוח. אפשר גם לדלג ולעשות את זה אחר כך.' }),
+        'אפשר להוסיף אותם למשפחה כדי לשמור להם דרכון או ביטוח, או לדלג ולעשות את זה אחר כך.' }),
       U.el('div', { class: 'checks' }, boxes.map(function (b) { return b.row; })),
       U.el('div', { class: 'sheet-actions col' }, [
         U.el('button', {
@@ -1902,7 +1971,7 @@
         U.el('button', {
           class: 'btn ghost wide', type: 'button',
           onClick: function () { sheet.close(); done([]); }
-        }, 'שמירה בלי ליצור ישויות')
+        }, 'שמירה בלי להוסיף אנשים')
       ])
     ]);
   };
@@ -1931,17 +2000,19 @@
       }
     }
 
+    /* הנפוץ קודם. הסריקה המקומית מיועדת לשני סוגים בלבד, ולכן היא אחרי */
     var items = [
-      { icon: 'i-passport', t: 'סריקת דרכון או ת״ז', k: 'mrz',
-        s: 'קריאה על המכשיר · הורדה חד-פעמית של ' +
-           String(window.Parse.ASSET_MB).replace('.', '.') + 'MB' },
-      { icon: 'i-camera', t: 'צילום', s: 'מצלמת המכשיר', k: 'camera' },
-      { icon: 'i-upload', t: 'בחירת קובץ', s: 'תמונה או PDF', k: 'file' },
+      { icon: 'i-camera', t: 'צילום', s: 'תעודה, פוליסה או כל מסמך אחר', k: 'camera' },
+      { icon: 'i-upload', t: 'בחירת קובץ', s: 'תמונה או PDF מהמכשיר', k: 'file' },
       { icon: 'i-paste', t: 'הדבקה מהלוח', s: 'צילום מסך, קובץ, או פרטים שהעתקת', k: 'paste' },
+      { icon: 'i-passport', t: 'סריקת דרכון או ת״ז', k: 'mrz',
+        s: 'ממלא לבד, בלי לשלוח לאף אחד · הורדה חד-פעמית של ' +
+           String(window.Parse.ASSET_MB) + 'MB' },
       { icon: 'i-edit', t: 'הזנה ידנית', s: 'בלי קובץ', k: 'manual' }
     ];
+    var owner = state.byId[window.App.pendingEntityId];
 
-    var sheet = UI.sheet('הוספת מסמך', [
+    var sheet = UI.sheet(owner ? 'הוספת מסמך ל' + owner.name : 'הוספת מסמך', [
       U.el('div', { class: 'routes' }, items.map(function (it) {
         var b = U.el('button', { class: 'route', type: 'button' }, [
           U.icon(it.icon, 24),
@@ -1953,7 +2024,7 @@
         b.addEventListener('click', function () { route(it.k); });
         return b;
       })),
-      U.el('p', { class: 'muted small', text:
+      U.el('p', { class: 'muted small mouse-only', text:
         'אפשר גם לגרור קובץ לחלון, או להדביק עם Ctrl+V מכל מסך.' })
     ]);
   };
@@ -2027,7 +2098,7 @@
           ? 'הוא אופציונלי. כל השאר באפליקציה עובד בלעדיו.'
           : 'השיחה שולחת לגוגל את השמות, הסוגים והשדות של הכספת. צריך לאשר זאת בהגדרות.',
         action: 'להגדרות',
-        onAction: function () { location.hash = '#/settings'; }
+        onAction: function () { Screens.toSettings('ai'); }
       }));
       return wrap;
     }
@@ -2042,7 +2113,7 @@
 
     var input = U.el('textarea', {
       class: 'f-i f-multi chat-in', rows: '2',
-      placeholder: 'לדוגמה: קח מהספח את הפרטים של איתמר והוסף לישות שלו',
+      placeholder: 'לדוגמה: קח מהספח את הפרטים של איתמר ושמור אצלו',
       'aria-label': 'הודעה לעוזר'
     });
     var sendB = U.el('button', { class: 'btn', type: 'button' }, 'שליחה');
@@ -2056,7 +2127,7 @@
       U.clear(log);
       if (!Chat.log.length) {
         log.appendChild(U.el('p', { class: 'muted small', text:
-          'העוזר רואה את הישויות והשדות שלך, ויכול להציע שינויים. שום שינוי ' +
+          'העוזר רואה את בני המשפחה ואת השדות שלך, ויכול להציע שינויים. שום שינוי ' +
           'אינו נשמר לפני שאתה מאשר אותו.' }));
       }
       Chat.log.forEach(function (m) {
@@ -2174,12 +2245,48 @@
 
   /* ---------- הגדרות ---------- */
 
+  var openSect = {};
+  var gotoSect = null;
+
+  /* להגדרות, ישר לנושא הנכון ופתוח */
+  Screens.toSettings = function (key) {
+    openSect[key] = true;
+    gotoSect = key;
+    location.hash = '#/settings';
+  };
+
   Screens.settings = function () {
+    if (gotoSect) {
+      var target = gotoSect;
+      gotoSect = null;
+      setTimeout(function () {
+        var el = document.querySelector('.sect[data-key="' + target + '"]');
+        if (el) el.scrollIntoView({ block: 'start' });
+      }, 0);
+    }
     var wrap = U.el('div', { class: 'scr' }, head('הגדרות'));
 
-    function section(title, kids) {
-      return U.el('div', { class: 'sect' },
-        [U.el('div', { class: 'sect-h', text: title })].concat(kids));
+    /* כל נושא הוא שורה אחת עם המצב שלו, ונפתח בנגיעה. המסך נקרא במבט,
+       וההסברים הארוכים מחכים למי שבא לנושא הזה. מה שנפתח נשאר פתוח. */
+    function section(key, title, status, kids) {
+      var open = !!openSect[key];
+      var body = U.el('div', { class: 'sect-b', id: 'sect-' + key, hidden: !open }, kids);
+      var btn = U.el('button', {
+        class: 'sect-t', type: 'button',
+        'aria-expanded': String(open), 'aria-controls': 'sect-' + key
+      }, [
+        U.el('span', { class: 'sect-tb' }, [
+          U.el('span', { class: 'sect-h', text: title }),
+          status ? U.el('span', { class: 'sect-st', text: status }) : null
+        ]),
+        U.icon('i-chevron', 20)
+      ]);
+      btn.addEventListener('click', function () {
+        openSect[key] = body.hidden;
+        body.hidden = !body.hidden;
+        btn.setAttribute('aria-expanded', String(!body.hidden));
+      });
+      return U.el('div', { class: 'sect', dataset: { key: key } }, [btn, body]);
     }
 
     function segRow(labelText, options, value, onPick) {
@@ -2222,7 +2329,7 @@
       ]);
     }
 
-    wrap.appendChild(section('תצוגה', [
+    wrap.appendChild(section('look', 'תצוגה', 'צבעים, עיצוב וכתב', [
       segRow('פלטה', C.PALETTES.map(function (p) {
         return { key: p.key, label: p.label, swatch: p.swatch };
       }), S.get(C.K.palette), function (k) { S.set(C.K.palette, k); }),
@@ -2246,7 +2353,7 @@
     if (Vault.hasPin() && Vault.enabled()) {
       pinKids.push(U.el('div', { class: 'set-row' }, [
         U.el('span', { class: 'set-b' }, [
-          U.el('span', { class: 'set-l', text: 'שער PIN' }),
+          U.el('span', { class: 'set-l', text: 'קוד כניסה' }),
           U.el('span', { class: 'set-s', text: 'דלוק. נדרש בכל פתיחה.' })
         ])
       ]));
@@ -2258,19 +2365,19 @@
         class: 'btn ghost danger wide', type: 'button',
         onClick: function () {
           UI.confirm({
-            title: 'כיבוי שער ה-PIN',
+            title: 'כיבוי קוד הכניסה',
             body: 'אחרי הכיבוי, כל מי שמחזיק את המכשיר הפתוח יראה את תעודות הזהות, ' +
                   'הפוליסות והמספרים של כל המשפחה, בלי שום שלב נוסף.',
             ok: 'כיבוי', danger: true
           }).then(function (yes) {
             if (!yes) return;
             Vault.disable().then(function () {
-              UI.toast('שער ה-PIN כובה');
+              UI.toast('קוד הכניסה כובה');
               window.App.render();
             });
           });
         }
-      }, 'כיבוי שער ה-PIN'));
+      }, 'כיבוי קוד הכניסה'));
 
       var mins = [1, 5, 15, 0];
       pinKids.push(segRow('נעילה אוטומטית', mins.map(function (m) {
@@ -2281,16 +2388,17 @@
     } else {
       pinKids.push(U.el('div', { class: 'set-row' }, [
         U.el('span', { class: 'set-b' }, [
-          U.el('span', { class: 'set-l', text: 'שער PIN' }),
+          U.el('span', { class: 'set-l', text: 'קוד כניסה' }),
           U.el('span', { class: 'set-s', text: 'כבוי. האפליקציה נפתחת ישירות.' })
         ])
       ]));
       pinKids.push(U.el('button', {
         class: 'btn wide', type: 'button',
         onClick: function () { Screens.pinSheet('set'); }
-      }, 'הפעלת שער PIN'));
+      }, 'הפעלת קוד כניסה'));
     }
-    wrap.appendChild(section('פרטיות', pinKids));
+    wrap.appendChild(section('lock', 'קוד כניסה',
+      Vault.hasPin() && Vault.enabled() ? 'מופעל' : 'כבוי', pinKids));
 
     /* ---- גיבוי לדרייב ----
        שתי דרכים, ואותו חוזה תחבורה מאחוריהן. ההבדל היחיד שמעניין את
@@ -2337,7 +2445,7 @@
       U.el('p', { class: 'muted small', text: mode === 'oauth'
         ? 'התחברות לגוגל מבקשת אישור בכל פתיחה של האפליקציה, ובתמורה ההרשאה ' +
           'מצומצמת לקבצים שהאפליקציה עצמה יצרה.'
-        : 'הגשר רץ בחשבון הגוגל שלך ולכן **אינו מבקש התחברות אף פעם** — ' +
+        : 'הגשר רץ בחשבון הגוגל שלך ולכן אינו מבקש התחברות אף פעם — ' +
           'מדביקים כתובת וסוד פעם אחת. הסוד הוא מה שמגן, ולכן הוא חייב ' +
           'להיות אקראי.' }),
       U.el('div', { class: 'set-row' }, [
@@ -2564,7 +2672,8 @@
       'צילומי תעודות זהות ורישיונות נשמרים בדרייב ללא הצפנה. הם מוגנים ' +
       'בדיוק כמו כל קובץ אחר בחשבון הגוגל שלך — לא יותר. דרכונים אינם עולים.' }));
 
-    wrap.appendChild(section('גיבוי לדרייב', driveKids));
+    wrap.appendChild(section('backup', 'גיבוי לדרייב',
+      connected ? 'מחובר' : 'לא מחובר — הכל רק במכשיר הזה', driveKids));
 
     /* ---- מסמכים מקושרים — DEC-47 ----
        שורה לכל מקור בטבלה. המצב נאמר במילים: למה מקושר, או למה לא. */
@@ -2585,7 +2694,8 @@
         }, ent ? 'ניהול' : 'קישור')
       ]);
     });
-    if (linkKids.length) wrap.appendChild(section('מסמכים מקושרים', linkKids));
+    if (linkKids.length) wrap.appendChild(section('links', 'מסמכים מקושרים',
+      'מסמכים מאפליקציות אחרות', linkKids));
 
     /* ---- פרסינג בענן ---- */
     var keyInput = U.el('input', {
@@ -2618,7 +2728,7 @@
     /* שתי הסכמות נפרדות. שליחת מחרוזת פוליסה היא ויתור אחר לגמרי
        משליחת צילום של תעודת זהות, ולכן הן לא חולקות מתג. */
     gemKids.push(toggleRow('שליחת טקסט מודבק',
-        'טקסט שהדבקת נשלח לגוגל לפרסינג',
+        'טקסט שהדבקת נשלח לגוגל כדי לזהות בו פרטים',
       S.get(C.K.geminiConsentText), function (v) { S.set(C.K.geminiConsentText, v); }));
 
     gemKids.push(toggleRow('שליחת צילומי מסמכים',
@@ -2628,7 +2738,7 @@
         UI.confirm({
           title: 'שליחת צילומים לגוגל',
           body: 'הצילום של המסמך — כולל תעודת זהות, רישיון או פוליסה — יישלח ' +
-                'לשרתי גוגל לצורך הפרסינג. סריקת דרכון ות״ז לא צריכה את זה: ' +
+                'לשרתי גוגל לצורך קריאת הפרטים. סריקת דרכון ות״ז לא צריכה את זה: ' +
                 'היא רצה על המכשיר.',
           ok: 'מאשר'
         }).then(function (yes) {
@@ -2655,7 +2765,9 @@
         .filter(Boolean);
     }
 
-    gemKids.push(U.el('div', { class: 'set-row' }, [
+    /* בחירת מודל היא כוונון, לא הגדרה — מקופלת בתחתית הנושא */
+    var advKids = [];
+    advKids.push(U.el('div', { class: 'set-row' }, [
       U.el('span', { class: 'set-b' }, [
         U.el('span', { class: 'set-l', text: 'המודל שענה אחרון' }),
         U.el('span', { class: 'set-s' },
@@ -2663,12 +2775,12 @@
       ])
     ]));
 
-    gemKids.push(U.el('div', { class: 'f-g' }, [
-      U.el('label', { class: 'f-l', for: 'g-models', text: 'מפל המודלים — מודל בכל שורה' }),
+    advKids.push(U.el('div', { class: 'f-g' }, [
+      U.el('label', { class: 'f-l', for: 'g-models', text: 'סדר המודלים — מודל בכל שורה' }),
       modelsI, modelsMsg
     ]));
 
-    gemKids.push(U.el('p', { class: 'muted small', text:
+    advKids.push(U.el('p', { class: 'muted small', text:
       'הראשון ברשימה הוא שקורא את המסמך כמעט תמיד; מי שאחריו נכנס רק ' +
       'כשקודמו נכשל, עמוס או איטי. ריק = אוטומטי, לפי הסדר ' +
       'pro · flash · flash-lite, ובתוך כל שכבה הדור הגבוה קודם. ' +
@@ -2677,11 +2789,11 @@
     /* pro קורא תעודה מצולמת טוב יותר, וגם לוקח יותר זמן — זו הכרעה
        ולא ברירת מחדל שנפלה מעצמה (DEC-28). מי שלא יודע שאפשר להחליף
        משלם את ההפרש בלי לדעת שהייתה כאן בחירה. */
-    gemKids.push(U.el('p', { class: 'muted small', text:
+    advKids.push(U.el('p', { class: 'muted small', text:
       'רוצה תשובות מהירות יותר ומוכן לוותר קצת בדיוק — שים מודל flash ' +
       'בשורה הראשונה. pro מדויק יותר על תעודה מצולמת, ואיטי יותר.' }));
 
-    gemKids.push(U.el('button', {
+    advKids.push(U.el('button', {
       class: 'btn ghost wide', type: 'button',
       onClick: function (e) {
         var btn = e.currentTarget;
@@ -2703,17 +2815,17 @@
       }
     }, 'גילוי המודלים הקיימים'));
 
-    gemKids.push(U.el('button', {
+    advKids.push(U.el('button', {
       class: 'btn ghost wide', type: 'button',
       onClick: function () {
         var list = readModels();
         S.set(C.K.geminiModels, list).then(function () {
           modelsMsg.textContent = list.length
-            ? U.count(list.length, 'מפל של מודל אחד נשמר', 'מודלים במפל')
-            : 'המפל חזר לאוטומטי';
+            ? U.count(list.length, 'נשמר מודל אחד', 'מודלים נשמרו')
+            : 'הסדר חזר לאוטומטי';
         });
       }
-    }, 'שמירת המפל'));
+    }, 'שמירת הסדר'));
 
     /* הסכמה שלישית, ורחבה מהשתיים: מפת הכספת ולא מסמך בודד. */
     gemKids.push(toggleRow('עוזר השיחה',
@@ -2723,7 +2835,7 @@
         UI.confirm({
           title: 'שליחת נתוני הכספת לגוגל',
           body: 'העוזר צריך לראות את הנתונים כדי לענות עליהם. בכל הודעה נשלחות ' +
-                'הישויות והשדות של כל המסמכים — כולל מספרי תעודת זהות ופוליסות. ' +
+                'השמות והשדות של כל המסמכים — כולל מספרי תעודת זהות ופוליסות. ' +
                 'שדות הדרכון אינם נשלחים.',
           ok: 'מאשר'
         }).then(function (yes) {
@@ -2732,7 +2844,11 @@
         });
       }));
 
-    wrap.appendChild(section('פרסינג בענן', gemKids));
+    gemKids.push(U.el('details', { class: 'howto', id: 'g-adv' },
+      [U.el('summary', { text: 'מתקדם: בחירת מודל' })].concat(advKids)));
+
+    wrap.appendChild(section('ai', 'מילוי אוטומטי ועוזר',
+      window.Gemini.configured() ? 'מפתח מוגדר' : 'לא מוגדר · אופציונלי', gemKids));
 
     /* ---- מפתחות למכשיר נוסף — DEC-42 ----
        מכשיר שני אינו צריך להקים כלום מחדש: הוא צריך את אותן מחרוזות.
@@ -2836,9 +2952,10 @@
         'כפתור השליחה יופיע כאן.' }));
     }
 
-    wrap.appendChild(section('מפתחות למכשיר נוסף', keyKids));
+    wrap.appendChild(section('device', 'העברה למכשיר נוסף',
+      'חיבור מכשיר שני לאותו גיבוי', keyKids));
 
-    wrap.appendChild(section('אודות', [
+    wrap.appendChild(section('about', 'אודות', 'גרסה ' + C.VERSION, [
       U.el('div', { class: 'set-row' }, [
         U.el('span', { class: 'set-l', text: 'גרסה' }),
         U.el('span', { class: 'set-s' }, U.bidi(C.VERSION))
@@ -2899,7 +3016,7 @@
           }
           Vault.setPin(first).then(function () {
             sheet.close();
-            UI.toast(mode === 'change' ? 'הקוד שונה' : 'שער ה-PIN הופעל');
+            UI.toast(mode === 'change' ? 'הקוד שונה' : 'קוד הכניסה הופעל');
             window.App.render();
           });
         }
@@ -2907,7 +3024,7 @@
     }
 
     paint();
-    var sheet = UI.sheet(mode === 'change' ? 'שינוי קוד' : 'הפעלת שער PIN',
+    var sheet = UI.sheet(mode === 'change' ? 'שינוי קוד' : 'הפעלת קוד כניסה',
       [title, dots, err, Screens.keypad(press)]);
   };
 

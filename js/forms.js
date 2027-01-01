@@ -27,8 +27,8 @@
   var Forms = {};
 
   /* טופס ישות */
-  Forms.entity = function (entity) {
-    var e = entity || { type: 'person', name: '', color: '', sortOrder: Date.now() };
+  Forms.entity = function (entity, type) {
+    var e = entity || { type: type || C.ENTITY_TYPES[0].key, name: '', color: '', sortOrder: Date.now() };
     var nameI = U.el('input', { class: 'f-i', id: 'e-name', type: 'text', value: e.name || '', maxlength: '40' });
     var typeS = select('e-type', C.ENTITY_TYPES.map(function (t) {
       return { value: t.key, label: t.label };
@@ -65,7 +65,7 @@
     var host = U.el('div', { class: 'av-host' });
     var pickI = U.el('input', {
       type: 'file', accept: 'image/*', class: 'hidden-input',
-      id: 'e-avatar', 'aria-label': 'תמונת ישות'
+      id: 'e-avatar', 'aria-label': 'תמונה'
     });
     var avErr = U.el('div', { class: 'f-err' });
     var pickB = U.el('button', { class: 'btn ghost', type: 'button' }, 'בחירת תמונה');
@@ -142,7 +142,7 @@
       element: form,
       read: function () {
         var name = nameI.value.trim();
-        if (!name) return { error: 'צריך שם לישות' };
+        if (!name) return { error: 'צריך שם' };
         return {
           value: {
             id: e.id || U.id(),
@@ -174,10 +174,10 @@
     };
 
     var host = U.el('div', { class: 'form' });
-    var fieldsHost = U.el('div');
+    var fieldsHost = U.el('div', { class: 'form' });
     var inputs = {};
     var issueI, expiryI, notesI, titleI;
-    var reminderShown = false;
+    var reminderShown = false, moreOpen = false;
 
     /* שדות שאין להם עמודה בטבלה, בסוגים שהטבלה מסמנת כפתוחים.
        {key,label,value} — התווית עצמה ניתנת לעריכה, מפני שהיא מגיעה
@@ -287,7 +287,6 @@
         class: 'f-i', id: 'd-title', type: 'text',
         value: (doc && doc.title) || t.label, maxlength: '60'
       });
-      fieldsHost.appendChild(group([label('כותרת', 'd-title'), titleI]));
 
       t.fields.forEach(function (def) {
         var kind = KINDS.get(def.kind);
@@ -299,6 +298,9 @@
               inputmode: kind.inputMode, autocomplete: 'off'
             });
         input.value = fieldValue(def.key);
+        if (def.required) input.setAttribute('aria-required', 'true');
+        input.setAttribute('aria-describedby', id + '-err');
+        input.addEventListener('input', function () { input.removeAttribute('aria-invalid'); });
         inputs[def.key] = { input: input, def: def };
         var lbl = label(def.label + (def.required ? ' *' : ''), id);
         var g = group([lbl, input, U.el('div', { class: 'f-err', id: id + '-err' })]);
@@ -314,7 +316,6 @@
       /* תאריכים — נגזר מ-expiry בטבלה. SPEC §5.1 */
       var issueVal = proposedDate('issueDate');
       issueI = dateInput('d-issue', issueVal);
-      fieldsHost.appendChild(group([label('תאריך הנפקה', 'd-issue'), issueI]));
 
       var expVal = proposedDate('expiryDate');
       expiryI = dateInput('d-expiry', expVal);
@@ -322,7 +323,7 @@
       var expGroup = group([expLabel, expiryI, U.el('div', { class: 'f-err', id: 'd-expiry-err' })]);
 
       if (t.expiry === 'none' && !expVal && !reminderShown) {
-        var add = U.el('button', { class: 'btn ghost wide', type: 'button' }, 'הוספת תזכורת');
+        var add = U.el('button', { class: 'btn ghost wide', type: 'button' }, 'הוספת תאריך תפוגה');
         add.addEventListener('click', function () {
           reminderShown = true;
           add.replaceWith(expGroup);
@@ -334,7 +335,20 @@
 
       notesI = U.el('textarea', { class: 'f-i f-multi', id: 'd-notes', rows: '2' });
       notesI.value = (doc && doc.notes) || '';
-      fieldsHost.appendChild(group([label('הערות', 'd-notes'), notesI]));
+
+      /* מה שכמעט אף פעם לא צריך למלא יושב מקופל. מקופל אינו מוסתר: אם יש
+         שם ערך — מהמסמך או מהקריאה — הוא נפתח לבד. */
+      var more = U.el('details', { class: 'f-more', id: 'd-more' }, [
+        U.el('summary', { text: 'שם המסמך, תאריך הנפקה והערות' }),
+        U.el('div', { class: 'form' }, [
+          group([label('שם המסמך', 'd-title'), titleI]),
+          group([label('תאריך הנפקה', 'd-issue'), issueI]),
+          group([label('הערות', 'd-notes'), notesI])
+        ])
+      ]);
+      more.open = moreOpen || !!(issueVal || notesI.value || titleI.value !== t.label);
+      more.addEventListener('toggle', function () { moreOpen = more.open; });
+      fieldsHost.appendChild(more);
     }
 
     var entS = select('d-entity', entities.map(function (e) {
@@ -363,7 +377,7 @@
       renderFields();
     }
 
-    host.appendChild(group([label('שייך ל', 'd-entity'), entS]));
+    host.appendChild(group([label('של מי המסמך', 'd-entity'), entS]));
     host.appendChild(group([label('סוג מסמך', 'd-type'), typeS]));
     host.appendChild(fieldsHost);
     rebuildTypes();
@@ -431,7 +445,10 @@
       }
 
       if (p.expiryDate && expiryI && !expiryI.value) { expiryI.value = p.expiryDate; filled++; }
-      if (p.issueDate && issueI && !issueI.value) { issueI.value = p.issueDate; filled++; }
+      if (p.issueDate && issueI && !issueI.value) {
+        issueI.value = p.issueDate; filled++;
+        issueI.closest('details').open = true;
+      }
       return { filled: filled, mismatch: null };
     }
 
@@ -538,7 +555,7 @@
       read: function () {
         var t = DT.get(current.typeKey);
         if (!t) return { error: 'צריך לבחור סוג מסמך' };
-        if (!current.entityId) return { error: 'צריך לשייך את המסמך לישות' };
+        if (!current.entityId) return { error: 'צריך לבחור של מי המסמך' };
 
         var fields = [], missing = [], unverified = 0;
 
@@ -549,7 +566,11 @@
           if (err) { err.textContent = ''; }
 
           if (!raw) {
-            if (rec.def.required) missing.push(rec.def.label);
+            if (rec.def.required) {
+              missing.push(rec.def.label);
+              rec.input.setAttribute('aria-invalid', 'true');
+              if (err) err.textContent = 'שדה חובה';
+            }
             return;
           }
           var kind = KINDS.get(rec.def.kind);
@@ -615,6 +636,10 @@
         if (expErr) expErr.textContent = '';
 
         if (t.expiry === 'required' && !expiry) {
+          expiryI.setAttribute('aria-invalid', 'true');
+          expiryI.addEventListener('input', function () {
+            expiryI.removeAttribute('aria-invalid');
+          }, { once: true });
           return { error: 'לסוג הזה חייב להיות תאריך תפוגה' };
         }
         if (expiry && issue && expiry < issue) {

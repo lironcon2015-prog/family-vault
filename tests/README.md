@@ -14,20 +14,21 @@ playwright בגרסה שתואמת לדפדפן שבתמונה, מייצר את 
 ```bash
 npm i playwright                       # פעם אחת, בשורש הריפו (node_modules ב-.gitignore)
 python3 -m http.server 8777            # IndexedDB לא עובד מעל file://
-node tests/units.mjs                   # 77 — ולידטורים, נרמול, bidi, טוהר הטבלה
+node tests/units.mjs                   # 78 — ולידטורים, נרמול, bidi, טוהר הטבלה
 node tests/e2e.mjs                     # 63 — זרימות מקצה לקצה
-node tests/mrz.mjs                     # 42 — TD3, TD1, ספרות ביקורת, OCR אמיתי, דלג
+node tests/mrz.mjs                     # 44 — TD3, TD1, ספרות ביקורת, OCR אמיתי, דלג
 node tests/confirm.mjs                 # 25 — מסך האישור והצעת הישויות
 node tests/gemini.mjs                  # 120 — השער, המפל, התקרות, הפענוח לפי דרישה ודלג
 node tests/sync.mjs                    # 40 — מיזוג, ושני מכשירים אמיתיים
 node tests/drive.mjs                   # 29 — דרייב, מול Google API מזויף
-node tests/bridge.mjs                  # 52 — גשר Apps Script, מול גשר מזויף
+node tests/bridge.mjs                  # 53 — גשר Apps Script, מול גשר מזויף
 node tests/pwa.mjs                     # 37 — גרסה, SW, אופליין אמיתי, PDF
-node tests/features.mjs                # 266 — התיקונים של 0.9.x
+node tests/features.mjs                # 319 — תיקונים, עיצובים, בהירות ונגישות
 node tests/keyfile.mjs                 # 49 — קובץ המפתחות, ושני מכשירים
+node tests/link.mjs                    # 79 — מסמכים מקושרים
 ```
 
-סה״כ **800 בדיקות**.
+סה״כ **936 בדיקות**. `tests/ui.mjs` הוא עזרים משותפים ולא סוויטה.
 
 node מחפש את `playwright` מהתיקייה של הסקריפט כלפי מעלה, ולכן ההתקנה חייבת להיות
 בשורש הריפו ולא במקום אחר.

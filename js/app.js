@@ -21,8 +21,8 @@
   /* הפריט הימני ביותר הוא מסך הבית — לשם מגיע האגודל הימני.
      "העתקה מהירה" נשארת צמודה ל-FAB: היא הפעולה השנייה בתדירותה. */
   var TABS = [
-    { hash: '#/entities', icon: 'i-users',    label: 'ישויות' },
-    { hash: '#/quick',    icon: 'i-search',   label: 'העתקה' },
+    { hash: '#/entities', icon: 'i-users',    label: 'משפחה' },
+    { hash: '#/quick',    icon: 'i-search',   label: 'חיפוש' },
     { hash: null,         gap: true },
     { hash: '#/expiries', icon: 'i-calendar', label: 'תפוגות' },
     { hash: '#/settings', icon: 'i-settings', label: 'הגדרות' }
@@ -160,12 +160,17 @@
     /* מסך פנימי משאיר את הלשון הראשית מודגשת */
     if (['entity', 'doc', 'chat', 'linked'].indexOf(parts[0]) !== -1) active = '#/entities';
     nav.querySelectorAll('.nav-i').forEach(function (b) {
-      b.classList.toggle('on', b.dataset.hash === active);
+      var on = b.dataset.hash === active;
+      b.classList.toggle('on', on);
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
+    /* טופס הוא משימה אחת: הסרגל וה-FAB יורדים, ו"שמירה" תופסת את מקומם */
+    document.body.classList.toggle('form-mode',
+      parts[0] === 'doc' && (parts[1] === 'new' || parts[2] === 'edit'));
   }
 
   function buildNav() {
-    nav = U.el('div', { class: 'nav', role: 'navigation' });
+    nav = U.el('div', { class: 'nav', role: 'navigation', 'aria-label': 'ניווט ראשי' });
     TABS.forEach(function (t) {
       if (t.gap) { nav.appendChild(U.el('span', { class: 'nav-gap' })); return; }
       var b = U.el('button', {
@@ -697,6 +702,9 @@
     Zoom.boot();
 
     window.addEventListener('hashchange', function () {
+      /* גיליון שייך למסך שפתח אותו. "חזור" של המכשיר היה מחליף מסך
+         מתחתיו ומשאיר אותו תלוי מעל מסך אחר. */
+      UI.closeSheets();
       stamp();
       if (locked) return;
       App.render();

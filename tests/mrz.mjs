@@ -1,4 +1,5 @@
 /* בדיקות MRZ — פרסינג, ספרות ביקורת, וקריאה מקצה לקצה דרך Tesseract מקומי. */
+import { fab } from './ui.mjs';
 import { chromium } from 'playwright';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:8777/index.html';
@@ -139,6 +140,17 @@ const nameNoise = await page.evaluate(s => {
 }, samples);
 t('רעש דו-אותיות ארוך לא נכנס לשם', nameNoise === 'LIOR', nameNoise);
 
+/* רצף '<' ארוך יוצא מה-OCR קצר מדי, וספרות הביקורת זזות מהעמודה */
+const shortFill = await page.evaluate(s => {
+  const cut = l => l.replace('<<<<<<', '<<<<');
+  const a = window.MRZ.fromText([s.td3[0], cut(s.td3[1])].join('\n'));
+  const wrong = cut(s.td3[1]).replace(/^(.{3})./, (m, p) => p + (m[3] === '9' ? '1' : '9'));
+  const b = window.MRZ.fromText([s.td3[0], wrong].join('\n'));
+  return { ok: a.ok, bad: b.ok };
+}, samples);
+t('שורה שאיבדה תווי מילוי נקראת', shortFill.ok === true);
+t('אבל ספרה שגויה עדיין נפסלת', shortFill.bad === false);
+
 console.log('\n— קריאה מקצה לקצה דרך Tesseract מקומי —');
 const t0 = Date.now();
 const ocr = await page.evaluate(async (s) => {
@@ -225,7 +237,7 @@ await page.evaluate(async () => {
 });
 await page.goto(BASE + '#/entities');
 await page.waitForSelector('.nav');
-await page.click('.fab');
+await fab(page);
 await page.waitForSelector('.routes');
 const [chooser] = await Promise.all([
   page.waitForEvent('filechooser'),

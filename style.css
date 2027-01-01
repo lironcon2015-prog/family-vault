@@ -28,7 +28,7 @@
   --surface-2: #FAF9F7;
   --ink:       #16171A;
   --ink-2:     #5A5F68;
-  --ink-3:     #8D929B;
+  --ink-3:     #686D77;   /* 4.5:1 לפחות על כל משטח */
   --line:      #E9E6E1;
 
   /* קשת התפוגה. "תקין" ניטרלי, ללא צבע — DEC-05 */
@@ -293,7 +293,7 @@ body.locked .app { padding: 0; }
 .egroup.rail .ptile .card-b { margin-top: 10px; align-items: center; }
 .egroup.rail .ptile .card-t { font-size: 14.5px; font-weight: 600; max-width: 100%; }
 .egroup.rail .ptile .card-s { font-size: 12px; color: var(--ink-3); margin-top: 3px; }
-.egroup.rail .ptile .chip { display: inline-block; font-size: 11.5px; padding: 3px 9px; }
+.egroup.rail .ptile .chip { display: inline-block; font-size: 12px; padding: 3px 8px; white-space: nowrap; }
 
 .ptile-add {
   flex: none; width: 68px; height: 68px; margin: 4px 8px 0; align-self: flex-start;
@@ -328,7 +328,7 @@ body.locked .app { padding: 0; }
   position: absolute; top: 9px; inset-inline-start: 10px;
   font-size: 11.5px; font-weight: 600;
   padding: 3px 9px; border-radius: var(--r-pill);
-  background: rgba(255, 255, 255, .74); color: var(--ink-2);
+  background: rgba(255, 255, 255, .88); color: var(--ink-2);
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
 }
 .atile-veil {
@@ -381,7 +381,7 @@ body.locked .app { padding: 0; }
 .row-v {
   font-size: 17px; font-weight: 500; color: var(--ink); margin-top: 1px;
   font-variant-numeric: tabular-nums; letter-spacing: .01em;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .row-multi .row-v { white-space: pre-wrap; }
 .row-sub { font-size: 12px; color: var(--ink-3); margin-top: 1px; }
@@ -525,7 +525,39 @@ body.dragging .empty { border-color: var(--accent); background: var(--accent-sof
 }
 .f-i:focus { border-color: var(--accent); }
 .f-multi { resize: vertical; min-height: 56px; font-variant-numeric: normal; }
-select.f-i { appearance: none; background-image: none; }
+/* החץ הוא מה שמבדיל בחירה מהקלדה */
+select.f-i {
+  appearance: none; padding-inline-end: 40px; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235A5F68' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: left 12px center; background-size: 20px;
+}
+.f-i[aria-invalid="true"] { border-color: var(--exp-past-fg); }
+.f-more { margin-top: 12px; border-radius: var(--r-row); background: var(--surface); box-shadow: var(--shadow); padding: 0 14px; }
+.f-more > summary {
+  display: flex; align-items: center; min-height: 48px; cursor: pointer; list-style: none;
+  font-size: 14px; font-weight: 600; color: var(--ink-2);
+}
+.f-more > summary::-webkit-details-marker { display: none; }
+.f-more > summary::after {
+  content: ""; width: 8px; height: 8px; margin-inline-start: auto; margin-inline-end: 6px;
+  border: solid currentColor; border-width: 0 1.8px 1.8px 0;
+  transform: translateY(-2px) rotate(45deg); transition: transform var(--dur-base) var(--ease);
+}
+.f-more[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+.f-more[open] { padding-bottom: 14px; }
+.form .f-more { margin-top: 0; }
+.form .vpick { margin: 0; }
+
+/* ---- "שמירה" צמודה לתחתית, במקום הסרגל ---- */
+body.form-mode .nav, body.form-mode .fab { display: none; }
+body.form-mode .app { padding-bottom: 0; }
+.savebar {
+  position: sticky; bottom: 0; z-index: 5; margin: 18px -16px 0;
+  padding: 10px 16px calc(14px + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, transparent, var(--bg) 14px);
+}
+.savebar .btn { margin-top: 0; }
+.savebar .form-err { margin: 6px 0 8px; }
 .f-err { font-size: 12px; color: var(--exp-d30-fg); min-height: 0; }
 .f-err:empty { display: none; }
 .form-err { font-size: 13.5px; color: var(--exp-past-fg); margin-top: 10px; }
@@ -645,7 +677,7 @@ select.f-i { appearance: none; background-image: none; }
 body.locked .nav, body.locked .fab { display: none; }
 .nav-i {
   flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  background: transparent; border: 0; font-size: 11px; font-weight: 500; color: var(--ink-3); cursor: pointer;
+  background: transparent; border: 0; font-size: 12px; font-weight: 500; color: var(--ink-3); cursor: pointer;
   transition: transform var(--dur-fast) var(--ease);
 }
 .nav-i:active { transform: scale(.97); }
@@ -845,7 +877,7 @@ body.locked .syncdot { display: none; }
   position: absolute; bottom: 8px; inset-inline-start: 10px;
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 10.5px; font-weight: 700; padding: 3px 8px 3px 7px; border-radius: var(--r-pill);
-  background: rgba(255, 255, 255, .74); color: var(--ink-2);
+  background: rgba(255, 255, 255, .88); color: var(--ink-2);
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
 }
 .mirror-h {
@@ -963,6 +995,60 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; gap:
 #doc-renew { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; }
 
 .hint { margin-top: 14px; text-align: center; color: var(--ink-3); }
+
+/* ============ 0.24.0 — בהירות ונגישות, DEC-54 ============ */
+.row-copy { flex: none; color: var(--ink-3); display: grid; place-items: center; width: 24px; }
+.row-copy.done { color: var(--accent); }
+.row-b:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.sheet:focus { outline: none; }
+body.sheet-open { overflow: hidden; }
+.btn + .form { margin-top: 16px; }
+.renew-top { margin: 0 0 12px; }
+.mast-flag { position: relative; }
+.mast-flag::after { content: ""; position: absolute; inset: -12px -8px; }
+
+/* "הוספה" — כתובה, ובתוך הקבוצה שאליה מוסיפים */
+.add-ent { font: inherit; cursor: pointer; color: var(--accent-strong); font-weight: 600; }
+.add-ent i { display: grid; place-items: center; }
+.ptile-add.add-ent {
+  width: 84px; height: auto; margin: 0; border: 0; border-radius: var(--r-row); background: none;
+  display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 14.5px;
+}
+.ptile-add.add-ent i {
+  width: 68px; height: 68px; margin-top: 4px; border-radius: var(--r-pill);
+  background: var(--surface); border: 1.5px dashed var(--accent);
+}
+.board-add {
+  grid-column: 1 / -1; min-height: 56px; width: 100%; margin-top: 0; font-size: 14.5px;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  border: 1.5px dashed var(--accent); border-radius: var(--r-card); background: transparent;
+}
+.scr-home > .board-add { margin-top: 26px; }
+/* מספר אי-זוגי משאיר חור בלוח — ההוספה ממלאת אותו */
+:root[data-skin="base"] .board .ecard:nth-child(odd) + .board-add { grid-column: auto; flex-direction: column; }
+.add-ent:active { transform: scale(.97); }
+
+/* הגדרות: שורה לנושא */
+.sect { padding: 0 14px; }
+.sect-t {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 0;
+  border: 0; background: none; font: inherit; color: var(--ink-2); text-align: start; cursor: pointer;
+}
+.sect-t .ic { transition: transform var(--dur-base) var(--ease); }
+.sect-t[aria-expanded="true"] .ic { transform: rotate(180deg); }
+.sect-tb { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sect .sect-t .sect-h { margin: 0; font-size: 16px; }
+.sect-st { font-size: 13.5px; }
+.sect-b { padding-bottom: 14px; }
+.sect-b[hidden] { display: none; }
+.sect-b > p.muted { margin: 10px 0 4px; }
+.seg-b { min-height: 44px; }
+.howto > summary { min-height: 44px; display: flex; align-items: center; }
+
+@media (hover: none) { .mouse-only { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .sheet, .sect-t .ic, .f-more > summary::after { transition: none; }
+}
 
 /* =====================================================================
    עיצובים — DEC-53

@@ -69,12 +69,12 @@
     var body = U.el('span', { class: 'row-b' }, [labelBox, valueBox]);
     if (opts.sub) body.appendChild(U.el('span', { class: 'row-sub', text: opts.sub }));
 
-    var row = U.el('div', {
-      class: 'row' + (field.multiline ? ' row-multi' : ''),
-      role: 'button',
-      tabindex: '0',
-      'aria-label': 'העתקת ' + field.label
-    }, body);
+    /* הכפתור הנגיש הוא גוף השורה ולא השורה: כפתור העין יושב בה, וכפתור
+       בתוך כפתור אינו קיים עבור קורא מסך. הנגיעה עדיין חלה על כולה. */
+    body.setAttribute('role', 'button');
+    body.setAttribute('tabindex', '0');
+    body.setAttribute('aria-label', 'העתקת ' + field.label + (sensitive ? '' : ': ' + shown));
+    var row = U.el('div', { class: 'row' + (field.multiline ? ' row-multi' : '') }, body);
 
     if (sensitive) {
       var eye = U.el('button', {
@@ -93,14 +93,26 @@
       row.appendChild(eye);
     }
 
+    /* סימן ההעתקה הוא מה שמסביר שהשורה לחיצה, ולרגע הוא גם האישור */
+    var mark = U.el('span', { class: 'row-copy', 'aria-hidden': 'true' }, U.icon('i-copy', 18));
+    row.appendChild(mark);
+    var markT = null;
+
     function doCopy() {
       UI.copy(KINDS.copyValue(field));
-      UI.toast('הועתק');
+      UI.toast('הועתק · ' + field.label);
+      U.clear(mark).appendChild(U.icon('i-check', 18));
+      mark.classList.add('done');
+      clearTimeout(markT);
+      markT = setTimeout(function () {
+        U.clear(mark).appendChild(U.icon('i-copy', 18));
+        mark.classList.remove('done');
+      }, 1400);
       if (opts.onCopy) opts.onCopy();
     }
 
     row.addEventListener('click', doCopy);
-    row.addEventListener('keydown', function (ev) {
+    body.addEventListener('keydown', function (ev) {
       if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); doCopy(); }
     });
 
@@ -254,9 +266,18 @@
   };
 
   /* ---------- גיליון תחתון ---------- */
+  /* כל הגיליונות הפתוחים, מהתחתון לעליון */
+  var sheets = [];
+
+  UI.closeSheets = function () {
+    sheets.slice().reverse().forEach(function (s) { s.close(); });
+  };
+
   UI.sheet = function (title, content, opts) {
     opts = opts || {};
-    var panel = U.el('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, [
+    var opener = document.activeElement;
+    var closed = false;
+    var panel = U.el('div', { class: 'sheet', role: 'dialog', tabindex: '-1', 'aria-modal': 'true', 'aria-label': title }, [
       U.el('div', { class: 'sheet-h' }, [
         U.el('h2', { text: title }),
         U.el('button', {
@@ -271,16 +292,39 @@
     document.body.appendChild(back);
     requestAnimationFrame(function () { back.classList.add('in'); });
 
-    function onKey(e) { if (e.key === 'Escape') close(); }
+    /* הפוקוס נכנס לגיליון, נשאר בו, וחוזר למי שפתח אותו */
+    function onKey(e) {
+      if (sheets[sheets.length - 1] !== api) return;
+      if (e.key === 'Escape') { close(); return; }
+      if (e.key !== 'Tab') return;
+      var all = Array.prototype.filter.call(
+        panel.querySelectorAll('button, input, select, textarea, summary, a[href], [tabindex="0"]'),
+        function (x) { return !x.disabled && x.getClientRects().length; });
+      if (!all.length) return;
+      var first = all[0], lastEl = all[all.length - 1], at = document.activeElement;
+      if (e.shiftKey && (at === first || at === panel)) { e.preventDefault(); lastEl.focus(); }
+      else if (!e.shiftKey && at === lastEl) { e.preventDefault(); first.focus(); }
+    }
     document.addEventListener('keydown', onKey);
+    var api = { close: close, panel: panel };
+    sheets.push(api);
+    document.body.classList.add('sheet-open');
+    panel.focus({ preventScroll: true });
 
     function close() {
+      if (closed) return;
+      closed = true;
+      sheets.splice(sheets.indexOf(api), 1);
+      if (!sheets.length) document.body.classList.remove('sheet-open');
+      if (opener && opener !== document.body && document.contains(opener)) {
+        opener.focus({ preventScroll: true });
+      }
       document.removeEventListener('keydown', onKey);
       back.classList.remove('in');
       setTimeout(function () { back.remove(); }, 200);
       if (opts.onClose) opts.onClose();
     }
-    return { close: close, panel: panel };
+    return api;
   };
 
   /* גיליון עם שדה טקסט אחד. מחזיר את הערך, או `null` בביטול —

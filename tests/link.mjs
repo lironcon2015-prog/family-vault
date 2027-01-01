@@ -4,6 +4,7 @@
    Node מול DriveApp מזויף, וכל בקשה של הדפדפן לכתובת הגשר עוברת ל-`doPost`
    שלו. כך נבדק גם מה שהדפדפן אינו רואה — שהגשר אינו מוציא עסקאות מקובץ
    הגיבוי של התקציב, ושאינו מוריד קובץ מחוץ לתיקיית המסמכים שלו. */
+import { unfold } from './ui.mjs';
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -238,7 +239,8 @@ await p.evaluate(async () => {
   await window.DB.saveEntity({ id: 'e-home', type: 'home', name: 'הדירה', color: '#4B6B7A', avatar: 'ה' });
 });
 await p.evaluate(() => { location.hash = '#/settings'; });
-await p.waitForSelector('text=מסמכים מקושרים');
+await p.waitForSelector('.sect');
+await unfold(p);
 t('בהגדרות יש שורה לתיקיית התקציב', await p.isVisible('text=HomeBudget מסמכים'));
 await p.click('.set-row:has-text("HomeBudget מסמכים") button');
 await p.waitForSelector('.lfacts >> text=6 מסמכים');
@@ -338,7 +340,7 @@ t('מסך המסמך אומר מאיפה הקובץ', true);
 console.log('\n— עריכת הישות אינה מנתקת —');
 await p.evaluate(() => { location.hash = '#/entity/e-home'; });
 await p.waitForSelector('.lmirror');
-await p.click('button[aria-label="עריכת ישות"]');
+await p.click('button[aria-label="עריכת פרטים"]');
 await p.fill('#e-name', 'דירה בנתניה');
 await p.click('.sheet button:has-text("שמירה")');
 await p.waitForSelector('.scr-title:has-text("דירה בנתניה")');

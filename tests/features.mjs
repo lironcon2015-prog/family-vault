@@ -1,5 +1,6 @@
 /* features.mjs — עשרת התיקונים של 0.9.0.
    כל בדיקה כאן נכתבה מול באג מדווח, ולא מול קוד שנכתב. */
+import { fab, unfold, fileMenu } from './ui.mjs';
 import { chromium } from 'playwright';
 const BASE = process.env.BASE || 'http://127.0.0.1:8777/index.html';
 const SP = process.env.FIXTURES || '.';
@@ -637,9 +638,12 @@ t('והקובץ עצמו לא זז', renamed.blobId === true);
 
 await page.goto(BASE + '#/doc/f-1');
 await page.waitForSelector('.file-row');
-t('יש כפתור שינוי שם בשורת הקובץ',
-  (await page.locator('.file-row [aria-label="שינוי שם הקובץ"]').count()) === 1);
-await page.click('.file-row [aria-label="שינוי שם הקובץ"]');
+await fileMenu(page);
+t('תפריט הקובץ מציע שינוי שם',
+  (await page.locator('.route:has-text("שינוי שם הקובץ")').count()) === 1);
+t('ושיתוף של הקובץ עצמו',
+  (await page.locator('.route:has-text("שיתוף הקובץ")').count()) === 1);
+await page.click('.route:has-text("שינוי שם הקובץ")');
 await page.waitForSelector('#p-in');
 t('הגיליון נפתח עם השם הנוכחי',
   (await page.inputValue('#p-in')) === 'רישיון רכב.png');
@@ -651,8 +655,6 @@ t('והשינוי מהמסך נשמר', await page.evaluate(async () =>
 
 /* ---------- 9 · ייצוא ---------- */
 console.log('\n— ייצוא ושיתוף —');
-t('יש כפתור שיתוף בשורת הקובץ',
-  (await page.locator('.file-row [aria-label="שיתוף הקובץ"]').count()) === 1);
 t('ויש שיתוף בכותרת המסמך',
   (await page.locator('.scr-actions [aria-label="שיתוף"]').count()) === 1);
 
@@ -742,6 +744,8 @@ t('בלי בחירה, העוגן בראש התמונה',
   anchorDefault.x === 50 && anchorDefault.y === 0, JSON.stringify(anchorDefault));
 
 await page.goto(BASE + '#/doc/crop-1/edit');
+await page.waitForSelector('#d-crop');
+await unfold(page);
 await page.waitForSelector('.crop-box');
 await page.waitForTimeout(250);
 t('בטופס העריכה יש בורר מסגרת', await page.isVisible('.crop-range'));
@@ -749,6 +753,7 @@ t('והוא פעיל בתמונה גבוהה מהמסגרת',
   (await page.evaluate(() => document.querySelector('.crop-range').disabled)) === false);
 
 /* גרירה כלפי מעלה מזיזה את החלון כלפי מטה בתמונה */
+await page.locator('.crop-box').scrollIntoViewIfNeeded();
 const cbox = await page.locator('.crop-box').boundingBox();
 await page.mouse.move(cbox.x + cbox.width / 2, cbox.y + 20);
 await page.mouse.down();
@@ -776,6 +781,8 @@ t('והעוגן מצייר אותה', anchorDrawn.x === 50 && anchorDrawn.y === 
   JSON.stringify(anchorDrawn));
 
 await page.goto(BASE + '#/doc/crop-1/edit');
+await page.waitForSelector('#d-crop');
+await unfold(page);
 await page.waitForSelector('.crop-range');
 await page.waitForTimeout(250);
 t('פתיחה מחדש של העריכה מציגה את מה שנבחר',
@@ -858,6 +865,8 @@ t('ולחיצה על העוגן עדיין פותחת את הצופה', await pa
 await page.keyboard.press('Escape');
 
 await page.goto(BASE + '#/doc/crop-1/edit');
+await page.waitForSelector('#d-crop');
+await unfold(page);
 await page.waitForSelector('.crop-zoom .crop-range');
 await page.waitForTimeout(250);
 t('פתיחה מחדש מציגה את ההגדלה שנבחרה',
@@ -895,6 +904,8 @@ t('והמעטפת מציגה רקע במקום לחתוך', anchorSmall.fits ===
   anchorSmall.rw + 'x' + anchorSmall.rh);
 
 await page.goto(BASE + '#/doc/crop-2/edit');
+await page.waitForSelector('#d-crop');
+await unfold(page);
 await page.waitForSelector('.crop-range');
 await page.waitForTimeout(300);
 const flat = await page.evaluate(() => ({
@@ -1325,7 +1336,7 @@ await p2.evaluate(async () => {
 });
 
 async function newDoc(typeLabel, plate, expiry) {
-  await p2.click('.fab');
+  await fab(p2);
   await p2.waitForSelector('.routes');
   await p2.click('.routes .route:has-text("הזנה ידנית")');
   await p2.waitForSelector('#d-type');
@@ -1371,7 +1382,7 @@ t('אפס שגיאות במסלול הטופס', errs2.length === 0, errs2.slice
    ולכן המשתמש ראה טופס כמעט ריק וקרא לזה "לא עובד". */
 console.log('\n— תעודה לא מוכרת דרך הטופס —');
 
-await p2.click('.fab');
+await fab(p2);
 await p2.waitForSelector('.routes');
 await p2.click('.routes .route:has-text("הזנה ידנית")');
 await p2.waitForSelector('#d-type');
@@ -1464,6 +1475,7 @@ t('והשמירה מעבירה אותם למסמך',
 console.log('\n— מסך ההגדרות אינו מכחיש את עצמו —');
 await p2.goto(BASE + '#/settings');
 await p2.waitForSelector('.sect');
+await unfold(p2);
 const aboutText = await p2.evaluate(() =>
   [...document.querySelectorAll('.sect')].pop().textContent);
 t('אין יותר טענה שגיבוי לדרייב לא קיים',
@@ -1572,7 +1584,7 @@ async function backBtn(pg) {
 
 await p2.goto(BASE + '#/entity/car');
 await p2.waitForSelector('.scr');
-await p2.click('.fab');
+await fab(p2);
 await p2.waitForSelector('.routes');
 await p2.click('.routes .route:has-text("הזנה ידנית")');
 await p2.waitForSelector('#d-type');
@@ -1917,7 +1929,7 @@ t('הישות הראשונה ברשימה אינה הישות שנבדקת', fir
 async function fabForm(hash) {
   await p3.goto(BASE + hash);
   await p3.waitForSelector('.fab');
-  await p3.click('.fab');
+  await fab(p3);
   await p3.waitForSelector('.routes');
   await p3.click('.routes .route:has-text("הזנה ידנית")');
   await p3.waitForSelector('#d-entity');
@@ -1991,7 +2003,7 @@ const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Roo
 async function viaPicker(routeLabel) {
   await p3.goto(BASE + '#/entity/b-car');
   await p3.waitForSelector('.fab');
-  await p3.click('.fab');
+  await fab(p3);
   await p3.waitForSelector('.routes');
   const [chooser] = await Promise.all([
     p3.waitForEvent('filechooser'),
@@ -2087,7 +2099,7 @@ t('בכרטיס המסמך יש כפתור "העלאת גרסה מעודכנת"'
 /* ההזנה הידנית מהישות: סוג, פוליסה חדשה, חברה אחרת, תוקף מאוחר */
 await p4.goto(BASE + '#/entity/rv-car');
 await p4.waitForSelector('.fab');
-await p4.click('.fab');
+await fab(p4);
 await p4.waitForSelector('.routes');
 await p4.click('.routes .route:has-text("הזנה ידנית")');
 await p4.waitForSelector('#d-type');
@@ -2125,7 +2137,7 @@ t('והשדה שהושלם נשמר על החדש', after4.phone === '0501234567
 /* "מסמך נפרד" — אותה זרימה, בחירה הפוכה */
 await p4.goto(BASE + '#/entity/rv-car');
 await p4.waitForSelector('.fab');
-await p4.click('.fab');
+await fab(p4);
 await p4.waitForSelector('.routes');
 await p4.click('.routes .route:has-text("הזנה ידנית")');
 await p4.waitForSelector('#d-type');
@@ -2190,7 +2202,8 @@ const baseHidden = await p5.evaluate(() => ['.atile .days', '.atile-plate'].map(
 t('בעיצוב הנוכחי ספירת הימים והלוחית מוסתרות', baseHidden.every(d => d === 'none'), baseHidden.join());
 
 await p5.goto(BASE + '#/settings');
-await p5.waitForSelector('.seg-b');
+await p5.waitForSelector('.sect');
+await unfold(p5);
 await p5.click('.seg-b:has-text("קלפים צבעוניים")');
 await p5.waitForTimeout(200);
 t('בחירה בהגדרות מחילה את העיצוב מיד', (await p5.getAttribute('html', 'data-skin')) === 'cards');
@@ -2212,7 +2225,7 @@ t('וראש הישות מוצג', await p5.evaluate(() => getComputedStyle(docum
 
 await p5.evaluate(() => window.Settings.set(window.CONFIG.K.skin, 'mono'));
 t('"מינימליסטי" מחליף צ׳יפ בספירת ימים', await p5.evaluate(() =>
-  getComputedStyle(document.querySelector('.dcard .chip')).display === 'none' &&
+  [...document.querySelectorAll('.dcard .chip')].every(c => getComputedStyle(c).display === 'none') &&
   getComputedStyle(document.querySelector('.dcard .days')).display !== 'none'));
 await p5.evaluate(() => window.Settings.set(window.CONFIG.K.skin, 'dark'));
 t('"ראש כהה" צובע את ראש מסך הישות', await p5.evaluate(() =>
@@ -2224,6 +2237,87 @@ t('כל עיצוב בטבלה מופיע כבחירה', await p5.evaluate(async 
 }));
 t('אפס שגיאות במעבר בין עיצובים', errs5.length === 0, errs5.slice(0, 3).join(' | '));
 await ctx5.close();
+
+/* ---------- בהירות ונגישות — DEC-54 ---------- */
+console.log('\n— בהירות ונגישות —');
+const ctx6 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'he-IL' });
+const p6 = await ctx6.newPage();
+const errs6 = [];
+p6.on('pageerror', e => errs6.push(e.message));
+await p6.goto(BASE);
+await p6.waitForSelector('.empty');
+t('המסך הראשון אינו מדבר על "ישויות"', !/ישו(ת|יות)/.test(await p6.textContent('body > main')));
+await p6.evaluate(async () => {
+  const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const f = (key, label, kind, value) => ({ key, label, kind, value, verified: true });
+  await window.DB.saveEntity({ id: 'u-p', type: 'person', name: 'דנה', color: '#4B6B7A', avatar: 'ד' });
+  await window.DB.saveEntity({ id: 'u-v', type: 'vehicle', name: 'מאזדה', color: '#5B6480', avatar: 'מ' });
+  await window.DB.saveDoc({ id: 'u-ok', entityId: 'u-v', typeKey: 'vehicle_license', title: 'רישיון רכב',
+    expiryDate: day(400), files: [], fields: [f('plate', 'מספר רישוי', 'plate', '1234567')] }, []);
+  await window.DB.saveDoc({ id: 'u-past', entityId: 'u-v', typeKey: 'vehicle_insurance', title: 'ביטוח רכב',
+    expiryDate: day(-3), files: [], fields: [f('insurer', 'חברת ביטוח', 'text', 'הראל')] }, []);
+  await window.App.render();
+});
+await p6.waitForSelector('.ecard');
+t('בראש הבית אין "+" שני שמתחרה ב-FAB', (await p6.locator('.scr-actions [aria-label*="הוספ"]').count()) === 0);
+t('ההוספה כתובה במילה, בשתי הקבוצות', (await p6.locator('.egroup .add-ent:has-text("הוספה")').count()) === 2);
+await p6.click('.board .add-ent');
+t('ונפתחת על הסוג של הקבוצה', (await p6.inputValue('#e-type')) === 'vehicle');
+t('הפוקוס נכנס לגיליון', await p6.evaluate(() => !!document.activeElement.closest('.sheet')));
+await p6.keyboard.press('Shift+Tab');
+t('ונשאר בו', await p6.evaluate(() => !!document.activeElement.closest('.sheet')));
+await p6.keyboard.press('Escape');
+await p6.waitForSelector('.backdrop', { state: 'detached' });
+t('ובסגירה חוזר לכפתור שפתח', await p6.evaluate(() => document.activeElement.classList.contains('add-ent')));
+
+await p6.click('.nav-i[data-hash="#/quick"]');
+await p6.waitForSelector('.row');
+t('החיפוש נפתח על הפרטים העיקריים ולא ריק', (await p6.locator('.row').count()) >= 2);
+t('אין כפתור בתוך כפתור בשורת שדה', (await p6.locator('[role="button"] button').count()) === 0);
+await p6.click('.fab');
+await p6.waitForSelector('.sheet');
+await p6.goBack();
+await p6.waitForSelector('.backdrop', { state: 'detached' });
+t('"חזור" של המכשיר אינו משאיר גיליון תלוי', true);
+
+await p6.evaluate(() => { location.hash = '#/entity/u-v'; });
+await p6.waitForSelector('.dcard');
+t('מסמך תקין אומר את התוקף פעם אחת', await p6.evaluate(() =>
+  document.querySelector('.dcard[data-id="u-ok"] .chip') === null));
+await p6.evaluate(() => { location.hash = '#/doc/u-past'; });
+await p6.waitForSelector('#doc-renew');
+t('במסמך שפג, החידוש יושב מעל השדות', await p6.evaluate(() =>
+  !!(document.querySelector('#doc-renew').compareDocumentPosition(document.querySelector('.rows')) & 4)));
+
+await p6.evaluate(() => { location.hash = '#/doc/u-past/edit'; });
+await p6.waitForSelector('#doc-save');
+t('בטופס הסרגל וה-FAB יורדים', !(await p6.isVisible('.nav')) && !(await p6.isVisible('.fab')));
+t('ו"שמירה" על המסך בלי גלילה', await p6.evaluate(() =>
+  document.querySelector('#doc-save').getBoundingClientRect().bottom <= innerHeight));
+await p6.fill('#f-insurer', 'מגדל');
+await p6.click('[aria-label="חזרה"]');
+await p6.waitForSelector('.sheet-actions');
+t('יציאה עם שינוי שלא נשמר שואלת קודם', /בלי לשמור/.test(await p6.textContent('.sheet')));
+await p6.click('.sheet-actions .btn.ghost');
+await p6.waitForSelector('.backdrop', { state: 'detached' });
+t('וביטול משאיר את מה שהוקלד', (await p6.inputValue('#f-insurer')) === 'מגדל');
+await p6.fill('#f-insurer', '');
+await p6.click('#doc-save');
+t('שדה חובה חסר מסומן ומקבל פוקוס', await p6.evaluate(() =>
+  document.activeElement.getAttribute('aria-invalid') === 'true'));
+
+await p6.evaluate(() => { location.hash = '#/settings'; });
+await p6.waitForSelector('.sect');
+t('ההגדרות נפתחות מקופלות, ונכנסות במסך אחד', await p6.evaluate(() =>
+  [...document.querySelectorAll('.sect-b')].every(b => b.hidden) &&
+  document.documentElement.scrollHeight <= innerHeight + 40));
+await p6.evaluate(() => window.Screens.toSettings('ai'));
+await p6.click('.sect[data-key="lock"] .sect-t');
+await p6.evaluate(() => window.App.render());
+await p6.waitForSelector('.sect');
+t('נושא שנפתח נשאר פתוח אחרי רינדור', await p6.isVisible('#sect-lock'));
+t('אפס שגיאות', errs6.length === 0, errs6.join(' | '));
+await ctx6.close();
 
 await browser.close();
 console.log(`\nסה״כ: ${pass} עברו, ${fail} נכשלו`);

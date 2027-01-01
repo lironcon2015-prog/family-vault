@@ -54,6 +54,17 @@
     return line.replace(FILLER, function (m) { return new Array(m.length + 1).join('<'); });
   }
 
+  /* בלבול שני, והפוך: ה-OCR **משמיט** תווי מילוי מתוך רצף ארוך, והשורה
+     יוצאת קצרה — ספרות הביקורת שבסופה זזות מהעמודה שלהן. הרצף האחרון
+     נמתח עד האורך התקני. רק שורות שיש בהן ספרת ביקורת נמתחות, ולכן גם
+     כאן היא השופטת: מתיחה שגויה לא עוברת. */
+  function stretch(line, n) {
+    var m = /^(.*?)<[<LKICEX]+(\d{0,2})$/.exec(line);
+    if (!m) return line;
+    var pad = n - m[1].length - m[2].length;
+    return pad > 0 ? m[1] + new Array(pad + 1).join('<') + m[2] : line;
+  }
+
   /* אין ל-שורת השם ספרת ביקורת, ולכן השם תמיד חוזר לא מאומת. כאן רק
      נזרק רעש שברור שאינו שם: רצף ארוך מאותן שתי אותיות. זו היוריסטיקה,
      לא ערובה — ולכן היא מותרת רק על שדה שממילא מסומן לאימות. */
@@ -169,36 +180,40 @@
   /* ---------- איתור זוג/שלישיית שורות בטקסט גולמי ---------- */
 
   function fromText(text) {
-    var lines = String(text || '').toUpperCase().split('\n')
+    var short = String(text || '').toUpperCase().split('\n')
       .map(function (l) { return l.replace(/\s/g, '').replace(/[«»]/g, '<'); })
-      .filter(function (l) { return l.length >= 25 && /^[A-Z0-9<]+$/.test(l); });
+      .filter(function (l) { return l.length >= 20 && /^[A-Z0-9<]+$/.test(l); });
+    var lines = short.filter(function (l) { return l.length >= 25; });
 
     var lastFail = null;
 
     /* הגייט הוא על השורה השנייה, לא הראשונה. שורה 1 נושאת שם ומילוי בלבד,
        אין לה ספרת ביקורת, ו-OCR מאבד בה תווי '<' באופן שגרתי — 39 תווים
        במקום 44 הוא המצב הרגיל ולא חריג. השורה שקובעת היא זו שמאמתת את עצמה. */
-    /* כל מועמד נבדק פעמיים: כמות שנקרא, ואז עם מילוי מתוקן. */
-    function attempt(parser, group) {
+    /* כל מועמד נבדק עד שלוש פעמים: כמות שנקרא, עם מילוי מתוקן, ועם מילוי
+       מתוח. `checked` הן השורות שנושאות ספרת ביקורת. */
+    function attempt(parser, group, checked, width) {
       var r = parser(group);
       if (r.ok) return r;
       var repaired = group.map(repairFiller);
-      var same = repaired.every(function (l, k) { return l === group[k]; });
-      if (same) return r;
       var r2 = parser(repaired);
-      return r2.ok ? r2 : r;
+      if (r2.ok) return r2;
+      var r3 = parser(repaired.map(function (l, k) {
+        return checked.indexOf(k) === -1 ? l : stretch(l, width);
+      }));
+      return r3.ok ? r3 : r;
     }
 
     for (var i = 0; i < lines.length - 1; i++) {
       if (lines[i][0] !== 'P' || lines[i + 1].length < 40) continue;
-      var td3 = attempt(parseTD3, [lines[i], lines[i + 1]]);
+      var td3 = attempt(parseTD3, [lines[i], lines[i + 1]], [1], 44);
       if (td3.ok) return td3;
       if (td3.reason === 'checkdigit') lastFail = td3;
     }
-    for (var j = 0; j < lines.length - 2; j++) {
-      if ('IAC'.indexOf(lines[j][0]) === -1) continue;
-      if (lines[j + 1].length < 28 || lines[j + 1].length > 32) continue;
-      var td1 = attempt(parseTD1, [lines[j], lines[j + 1], lines[j + 2]]);
+    for (var j = 0; j < short.length - 2; j++) {
+      if ('IAC'.indexOf(short[j][0]) === -1) continue;
+      if (short[j + 1].length > 32) continue;
+      var td1 = attempt(parseTD1, [short[j], short[j + 1], short[j + 2]], [0, 1], 30);
       if (td1.ok) return td1;
       if (td1.reason === 'checkdigit') lastFail = td1;
     }
