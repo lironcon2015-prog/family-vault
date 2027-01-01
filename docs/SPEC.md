@@ -222,6 +222,7 @@ entities  → { id,           deleted: 1, updatedAt }
 | `privacyMode` | `false` | טשטוש ערכים רגישים |
 | `palette` | `'a'` | DEC-06 |
 | `typeface` | `'assistant'` | DEC-06 |
+| `wallRows` | `'one'` | DEC-56 |
 | `design` (`K.skin`) | `'wall'` | DEC-53, DEC-55 |
 | `geminiKey` | `''` | שלב 4 |
 | `geminiConsentText` | `false` | הסכמה לשליחת טקסט מודבק |
@@ -1344,7 +1345,8 @@ title · docs[ id title name mime size cat date amount summary text(≤1200) fil
 
 | נושא | הכלל |
 |---|---|
-| שורות | `ENTITY_GROUPS`. קבוצה ריקה אינה מצוירת, וקבוצה יחידה ממלאת את הקיר |
+| סידור | `wallRows`: שורה אחת (ברירת המחדל) או שתיים. בשורה אחת כל הסוגים יחד לפי סדר `ENTITY_TYPES`, וגרירה אל תוך סוג אחר חוזרת לסוג שלה. DEC-56 |
+| שורות | בשתי שורות: `ENTITY_GROUPS`. קבוצה ריקה אינה מצוירת, וקבוצה יחידה ממלאת את הקיר |
 | צילום | `entity.photo` אם נבחר ומתאים לסוג. אחרת הצילום הפחות בשימוש מ-`CONFIG.PHOTOS` לפי הסדר |
 | שם | אופקי. אם שם אחד בשורה אינו נכנס, כל השורה אנכית |
 | נקודה | אדומה כשיש מסמך שפג, צהובה כשהקרוב בתוך 90 יום |

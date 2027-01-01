@@ -1,6 +1,7 @@
 /* הקיר — DEC-55, SPEC §19. ברירת המחדל: מסך הבית, מסך הישות והצילומים. */
 import { chromium } from 'playwright';
 import { readFileSync } from 'fs';
+import { unfold } from './ui.mjs';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:8777/index.html';
 const ROOT = process.env.ROOT || new URL('..', import.meta.url).pathname;
@@ -10,7 +11,7 @@ const t = (n, c, x) => { c ? (pass++, console.log('  PASS  ' + n)) : (fail++, co
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined });
 const errs = [];
 
-async function seeded(opts = {}) {
+async function seeded(opts = {}, rows = 'two') {
   const ctx = await browser.newContext({
     viewport: { width: 390, height: 844 }, locale: 'he-IL',
     permissions: ['clipboard-read', 'clipboard-write'], ...opts
@@ -20,6 +21,8 @@ async function seeded(opts = {}) {
   p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto(BASE);
   await p.waitForSelector('.scr-title');
+  /* שתי השורות נבדקות במפורש. שורה אחת, ברירת המחדל, נבדקת בסוף */
+  if (rows) await p.evaluate(r => window.Settings.set(window.CONFIG.K.wallRows, r), rows);
   await p.evaluate(async () => {
     const DB = window.DB;
     const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
@@ -292,6 +295,78 @@ const one = await q.evaluate(async () => {
   return { rows: document.querySelectorAll('.wrow').length, h: document.querySelector('.wrow').getBoundingClientRect().height };
 });
 t('ישות אחת ממלאת את כל הקיר', one.rows === 1 && one.h > 600, JSON.stringify(one));
+
+console.log('\n— שורה אחת —');
+const o = await seeded({}, null);
+const oneRow = () => o.evaluate(() => {
+  const r = s => document.querySelector(s).getBoundingClientRect();
+  const st = [...document.querySelectorAll('.st')];
+  return {
+    rows: document.querySelectorAll('.wrow').length, n: st.map(x => x.dataset.id).join(),
+    vert: document.querySelector('.wrow').classList.contains('vert'),
+    narrow: Math.min(...st.map(x => x.getBoundingClientRect().width)),
+    cut: st.filter(x => x.querySelector('.st-v').getBoundingClientRect().top < x.getBoundingClientRect().top).length,
+    foot: r('.wall-foot').bottom, nav: r('.nav').top, h: r('.wrow').height,
+    over: document.documentElement.scrollWidth - innerWidth, scroll: document.documentElement.scrollHeight - innerHeight
+  };
+});
+const o1 = await oneRow();
+t('ברירת המחדל: כל התשעה בשורה אחת', o1.rows === 1 && o1.n === 'p1,p2,p3,p4,p5,v1,v2,h1,h2', JSON.stringify(o1));
+t('השמות לאורך, ואף אחד אינו חתוך', o1.vert && o1.cut === 0);
+t('הרצועות לכל גובה הקיר, בלי גלילה', o1.h > 600 && o1.scroll <= 0 && o1.over <= 0 && o1.foot <= o1.nav + 1, JSON.stringify(o1));
+await o.click('.st[data-id="v2"]');
+await wait(o);
+const wide = (await o.locator('.st.on').boundingBox()).width;
+t('רצועה פתוחה היא יותר ממחצית הרוחב', wide > 195, wide);
+t('והשם הגדול נכנס בה', await o.evaluate(() => { const b = document.querySelector('.st.on .st-b'); return b.scrollWidth <= b.clientWidth; }));
+t('והמספרים מתחתיה', (await o.locator('.wall-open .row').count()) === 2);
+await o.click('.st[data-id="p5"]');
+await wait(o);
+t('מכאן עוברים גם בין רכב לאדם', (await o.getAttribute('.st.on', 'data-id')) === 'p5');
+const pb = await o.locator('.st.on').boundingBox();
+await o.mouse.move(pb.x + 60, pb.y + 100);
+await o.mouse.down();
+for (let i = 1; i <= 8; i++) await o.mouse.move(pb.x + 60 + i * 18, pb.y + 100);
+await o.mouse.up();
+await wait(o);
+t('וגם בהחלקה', (await o.getAttribute('.st.on', 'data-id')) === 'v1', await o.getAttribute('.st.on', 'data-id'));
+await o.click('.st.on');
+await o.waitForSelector('.scr-ent');
+await wait(o, 600);
+await o.click('.ent-back');
+await o.waitForSelector('.scr-wall');
+await wait(o);
+t('כניסה וחזרה מוצאות את הרצועה פתוחה', (await o.getAttribute('.st.on', 'data-id')) === 'v1');
+await o.click('.wall-all');
+await wait(o);
+const oBefore = await photoMap(o);
+const g1 = await o.locator('.st[data-id="p1"]').boundingBox(), g2 = await o.locator('.st[data-id="p2"]').boundingBox();
+await o.mouse.move(g1.x + g1.width / 2, 200);
+await o.mouse.down();
+await wait(o, 420);
+await o.mouse.move(g2.x + 6, 200, { steps: 8 });
+await wait(o, 200);
+await o.mouse.up();
+await wait(o, 500);
+const o2 = await oneRow(), oAfter = await photoMap(o);
+t('גרירה משנה סדר', o2.n.startsWith('p2,p1,p3'), o2.n);
+t('והצילומים נשארים עם בעליהם', Object.keys(oBefore).every(k => oBefore[k] === oAfter[k]));
+await o.setViewportSize({ width: 320, height: 568 });
+await wait(o);
+const o3 = await oneRow();
+t('320: אין גלישה ואין שם חתוך', o3.over <= 0 && o3.cut === 0, JSON.stringify(o3));
+await o.setViewportSize({ width: 390, height: 844 });
+await o.evaluate(() => { location.hash = '#/settings'; });
+await o.waitForSelector('.sect-t');
+await unfold(o);
+t('בהגדרות מסומנת שורה אחת', (await o.getAttribute('.seg-b:has-text("שורה אחת")', 'aria-pressed')) === 'true');
+await o.click('.seg-b:has-text("שתי שורות")');
+await wait(o, 150);
+await o.reload();
+await o.evaluate(() => { location.hash = '#/entities'; });
+await o.waitForSelector('.st');
+t('והבחירה בשתיים נשמרת', (await o.locator('.wrow').count()) === 2);
+await o.context().close();
 
 console.log('\n— מעבר מעיצוב קודם —');
 const moved = await q.evaluate(async () => {

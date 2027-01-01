@@ -1389,7 +1389,7 @@ body.wall-full .app { padding-bottom: var(--nav-all); }
   -webkit-tap-highlight-color: transparent;
   transition: flex-grow var(--t) var(--dr), transform 160ms var(--ease);
 }
-.st.on { flex-grow: 7.3; }
+.st.on { flex-grow: var(--grow, 7.3); }
 .st img {
   position: absolute; top: 0; left: 50%; display: block; max-width: none; pointer-events: none;
   width: calc(var(--app-w) * 1.2); height: calc(var(--app-w) * 1.867); min-height: 100%;

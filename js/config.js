@@ -103,7 +103,8 @@
       reorderHintSeen: 'reorderHintSeen',
       /* שם חדש לאותה הגדרה: מי שבחר עיצוב לפני הקיר מתחיל ממנו, והישנים
          נשארים לבחירה. DEC-55 */
-      skin: 'design'
+      skin: 'design',
+      wallRows: 'wallRows'
     },
 
     /* המפתחות היחידים שממורים ל-localStorage — SPEC §3.5 */
@@ -147,6 +148,12 @@
       { key: 'vehicle-2', src: 'photos/vehicle-2.jpg', label: 'חזית',          types: ['vehicle', 'other'], y: '-45%', o: '-26%', face: '50% 62%' },
       { key: 'home-1',    src: 'photos/home-1.jpg',    label: 'דלת ירוקה',     types: ['home', 'other'], y: '-16%', face: '50% 40%' },
       { key: 'home-2',    src: 'photos/home-2.jpg',    label: 'פרחים במרפסת',  types: ['home', 'other'], y: '-16%', face: '50% 40%' }
+    ],
+
+    /* סידור הקיר. הראשון הוא ברירת המחדל. DEC-56 */
+    WALL_ROWS: [
+      { key: 'one', label: 'שורה אחת' },
+      { key: 'two', label: 'שתי שורות' }
     ],
 
     PALETTES: [

@@ -2351,6 +2351,10 @@
         S.set(C.K.skin, k).then(window.App.render);
       }),
 
+      window.Wall.on() ? segRow('סידור הקיר', C.WALL_ROWS, S.get(C.K.wallRows), function (k) {
+        S.set(C.K.wallRows, k);
+      }) : null,
+
       segRow('כתב', C.TYPEFACES.map(function (t) {
         return { key: t.key, label: t.label };
       }), S.get(C.K.typeface), function (k) { S.set(C.K.typeface, k); }),

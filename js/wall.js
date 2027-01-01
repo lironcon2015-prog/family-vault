@@ -1,6 +1,6 @@
 /* wall.js — הקיר: מסך הבית ומסך הישות בעיצוב `wall`. DEC-55, SPEC §19.
 
-   הבית הוא שתי שורות של רצועות צילום. נגיעה ברצועה פותחת אותה ואת המספרים
+   הבית הוא רצועות צילום בשורה אחת, או בשתיים לפי `wallRows`. נגיעה ברצועה פותחת אותה ואת המספרים
    להעתקה; נגיעה נוספת נכנסת לישות. מסך הישות הוא אותו צילום, והמסמכים
    עליו הם פסים שנפתחים במקום.
 
@@ -197,8 +197,10 @@
       U.clear(foot).appendChild(below(id));
     }
 
-    C.ENTITY_GROUPS.forEach(function (grp) {
-      var types = C.ENTITY_TYPES.filter(function (t) { return t.group === grp.key; });
+    /* בשורה אחת כל הסוגים יחד, עדיין לפי סדר הסוגים */
+    var one = S.get(C.K.wallRows) !== 'two';
+    (one ? [{ layout: 'rail' }] : C.ENTITY_GROUPS).forEach(function (grp) {
+      var types = C.ENTITY_TYPES.filter(function (t) { return one || t.group === grp.key; });
       var mine = [];
       types.forEach(function (t) {
         state.entities.forEach(function (e) { if (e.type === t.key) mine.push(e); });
@@ -207,7 +209,8 @@
       var row = U.el('div', {
         class: 'egroup wrow', role: 'group',
         'aria-label': types.map(function (t) { return t.label; }).join(', '),
-        dataset: { type: types[0].key, layout: grp.layout }
+        dataset: { type: types[0].key, layout: grp.layout },
+        style: '--grow:' + grow(mine.length)
       }, mine.map(function (e) { return strip(e, photos[e.id]); }));
       UI.reorder(row, {
         itemSelector: '.ecard', axis: 'x',
@@ -241,9 +244,13 @@
     return wrap;
   };
 
+  /* כמה רחבה הרצועה הפתוחה ביחס לשכנות: לפחות 7.3, ובשורה צפופה יותר,
+     כדי שהשם והצילום שלה יישארו יותר ממחצית הרוחב */
+  function grow(n) { return Math.max(7.3, (n - 1) * 1.25); }
+
   /* מעבר בין רצועות כשאחת פתוחה: הרצועה השכנה נפתחת תחת האצבע */
   function swipe(row, box, go) {
-    var g = null, GROW = 7.3;
+    var g = null, GROW = grow(row.children.length);
     function strips() { return Array.prototype.slice.call(row.querySelectorAll('.st')); }
     function end(ev) {
       if (!g) return;
