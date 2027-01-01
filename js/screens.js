@@ -611,7 +611,7 @@
     if (doc.title && doc.title.indexOf(label) === -1) return label;
     if (doc.expiryDate) return 'בתוקף עד ' + KINDS.get('date').format(doc.expiryDate);
     /* בלי תאריך, מה שמבדיל בין מסמכים הוא הערך הגלוי הראשון שבו */
-    var open = (doc.fields || []).filter(function (f) {
+    var open = DT.ordered(doc).filter(function (f) {
       return f.value && !KINDS.isSensitive(f) && doc.title.indexOf(f.value) === -1;
     })[0];
     if (open) return KINDS.display(open);
@@ -1261,7 +1261,7 @@
     if (due) { renew.classList.add('renew-top'); body.appendChild(renew); }
 
     /* שורות שדה + שורות התאריך הסינתטיות */
-    var rows = (doc.fields || []).map(function (f) {
+    var rows = DT.ordered(doc).map(function (f) {
       return UI.fieldRow(f, { onCopy: function () { S.pushRecent(doc.id, f.key); } });
     });
     if (doc.issueDate) {
@@ -1275,6 +1275,12 @@
         { onCopy: function () { S.pushRecent(doc.id, '__expiry'); } }));
     }
     if (rows.length) body.appendChild(UI.rowsCard(rows));
+    if (orderable(doc).length > 1) {
+      body.appendChild(U.el('button', {
+        class: 'btn ghost wide', type: 'button', id: 'doc-order',
+        onClick: function () { Screens.orderSheet(doc); }
+      }, [U.icon('i-grip', 18), U.el('span', { text: 'סידור השדות' })]));
+    }
 
     if (doc.notes) {
       body.appendChild(U.el('div', { class: 'notes' }, [
@@ -1331,6 +1337,67 @@
     }, 'מחיקת מסמך'));
 
     return wrap;
+  };
+
+  /* כל שדות הסוג, גם מה שריק במסמך הזה — הסדר חל על הסוג כולו.
+     בסוג פתוח מצטרפים השדות שנוספו למסמך. */
+  function orderable(doc) {
+    var t = DT.get(doc.typeKey), have = {};
+    if (!t) return [];
+    var all = (doc.fields || []).slice();
+    all.forEach(function (f) { have[f.key] = 1; });
+    t.fields.forEach(function (d) {
+      if (!have[d.key]) all.push({ key: d.key, label: d.label, kind: d.kind, value: '' });
+    });
+    return DT.ordered({ typeKey: doc.typeKey, fields: all });
+  }
+
+  /* סידור השדות של סוג מסמך. DEC-60 */
+  Screens.orderSheet = function (doc) {
+    var fields = orderable(doc), main = window.Wall.mainField(doc);
+    /* בלי סדר שמור, הראשון ברשימה הוא מה שמוצג בפועל היום */
+    if (main && !DT.chosenOrder(doc.typeKey)) {
+      fields.sort(function (a, b) { return (b.key === main.key) - (a.key === main.key); });
+    }
+    var list = U.el('div', { class: 'forder' }, fields.map(function (f) {
+      var v = f.value ? KINDS.display(f) : '';
+      return U.el('div', { class: 'forder-i', dataset: { key: f.key } }, [
+        U.icon('i-grip', 20),
+        U.el('span', { class: 'forder-l', text: f.label }),
+        U.el('span', { class: 'forder-v' }, v ? U.bidi(KINDS.isSensitive(f) ? KINDS.mask(v) : v) : 'ריק')
+      ]);
+    }));
+    UI.reorder(list, { itemSelector: '.forder-i', onDrop: function () { } });
+
+    function save(order) {
+      var all = Object.assign({}, S.get(C.K.fieldOrder)), known = {};
+      if (order) {
+        /* שדות של מסמך אחר מאותו סוג פתוח אינם מוצגים כאן, ומקומם נשמר */
+        order.forEach(function (k) { known[k] = 1; });
+        all[doc.typeKey] = order.concat((all[doc.typeKey] || []).filter(function (k) { return !known[k]; }));
+      } else delete all[doc.typeKey];
+      S.set(C.K.fieldOrder, all).then(function () {
+        sheet.close();
+        UI.toast(order ? 'הסדר נשמר' : 'חזר לסדר הרגיל');
+        window.App.render();
+      });
+    }
+
+    var sheet = UI.sheet('סידור השדות · ' + DT.label(doc.typeKey), [
+      U.el('p', { class: 'muted small', text:
+        'לחיצה ארוכה על שדה וגרירה. השדה הראשון שיש בו ערך הוא מה שמוצג ומועתק בקיר. ' +
+        'הסדר חל על כל המסמכים מהסוג הזה.' }),
+      list,
+      U.el('button', {
+        class: 'btn wide', type: 'button',
+        onClick: function () {
+          save(Array.prototype.map.call(list.children, function (x) { return x.dataset.key; }));
+        }
+      }, 'שמירה'),
+      DT.chosenOrder(doc.typeKey) ? U.el('button', {
+        class: 'btn ghost wide', type: 'button', onClick: function () { save(null); }
+      }, 'חזרה לסדר הרגיל') : null
+    ]);
   };
 
   /* רשימת פעולות בשמן המלא, על דבר אחד */

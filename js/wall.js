@@ -79,10 +79,17 @@
     return t.replace(/ · /g, ', ');
   }
 
-  /* המספר שבשבילו פותחים את המסמך: ערך שה-kind שלו הוא מזהה, ואם אין
-     כזה — טקסט שהוא ספרות בלבד. בלי אף מפתח של סוג. */
+  /* המספר שבשבילו פותחים את המסמך. מי שסידר את השדות קבע אותו; אחרת
+     השדה שהטבלה מסמנת; אחרת ערך שה-kind שלו הוא מזהה, ואם אין כזה —
+     טקסט שהוא ספרות בלבד. DEC-60 */
   function mainField(doc) {
-    var f = (doc.fields || []).filter(function (x) { return x.value; });
+    var f = DT.ordered(doc).filter(function (x) { return x.value; });
+    if (DT.chosenOrder(doc.typeKey)) {
+      return f.filter(function (x) { return x.value !== title(doc); })[0] || null;
+    }
+    var key = DT.mainKey(doc.typeKey);
+    /* שדה מסומן שריק אינו מוחלף באחר: מספר של מסמך אחר תחת השם הזה מטעה */
+    if (key) return f.filter(function (x) { return x.key === key; })[0] || null;
     return f.filter(function (x) {
       return KINDS.get(x.kind).sensitive || x.kind === 'plate';
     })[0] || f.filter(function (x) {
@@ -319,7 +326,7 @@
   function inside(doc) {
     var days = doc.expiryDate ? E.daysLeft(doc.expiryDate) : null;
     var due = days != null && days <= 30;
-    var rows = (doc.fields || []).filter(function (f) { return f.value && f.value !== title(doc); })
+    var rows = DT.ordered(doc).filter(function (f) { return f.value && f.value !== title(doc); })
       .map(function (f) {
         return UI.fieldRow(f, { onCopy: function () { S.pushRecent(doc.id, f.key); } });
       });
@@ -409,6 +416,8 @@
       if (t < 1) requestAnimationFrame(step);
     })();
   }
+
+  W.mainField = mainField;
 
   W.entity = function (id) {
     var e = state.byId[id];

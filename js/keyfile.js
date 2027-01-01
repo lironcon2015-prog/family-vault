@@ -44,6 +44,17 @@
                   .filter(Boolean);
       return list.length ? list : null;
     }
+    /* סוג מסמך ← מפתחות שדה. סוג שאינו בטבלה נזרק */
+    if (f.type === 'order') {
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+      var out = {};
+      Object.keys(v).forEach(function (t) {
+        var ks = window.DOC_TYPES.get(t) && Array.isArray(v[t])
+          ? v[t].filter(function (k) { return typeof k === 'string' && k; }) : [];
+        if (ks.length) out[t] = ks;
+      });
+      return Object.keys(out).length ? out : null;
+    }
     if (typeof v !== 'string') return null;
     var s = v.trim();
     if (!s) return null;
@@ -130,6 +141,7 @@
       var text;
       if (f.secret) text = KINDS.mask(v);
       else if (f.type === 'list') text = v.join(' · ');
+      else if (f.type === 'order') text = Object.keys(v).map(window.DOC_TYPES.label).join(' · ');
       else if (f.type === 'enum') text = (optionOf(f, v) || { label: v }).label;
       else text = v;
       return { key: f.key, label: f.label, text: text };
@@ -142,7 +154,11 @@
   KF.apply = function (keys) {
     var list = Object.keys(keys).filter(function (k) { return !!field(k); });
     return list.reduce(function (p, k) {
-      return p.then(function () { return S.set(k, keys[k]); });
+      return p.then(function () {
+        /* סדר לסוג אחד אינו מוחק סדר שנקבע כאן לסוג אחר */
+        var v = field(k).type === 'order' ? Object.assign({}, S.get(k), keys[k]) : keys[k];
+        return S.set(k, v);
+      });
     }, Promise.resolve()).then(function () { return list.length; });
   };
 

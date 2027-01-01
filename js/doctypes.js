@@ -64,7 +64,7 @@
       entityTypes: ['person'], expiry: 'required', allowFiles: true, parse: 'gemini',
       fields: [
         { key: 'idNumber',      label: 'מספר תעודת זהות', kind: 'id', required: true },
-        { key: 'licenseNumber', label: 'מספר רישיון',     kind: 'text' },
+        { key: 'licenseNumber', label: 'מספר רישיון',     kind: 'text', main: true },
         { key: 'classes',       label: 'דרגות',           kind: 'text' }
       ]
     },
@@ -231,6 +231,27 @@
         t.fields.forEach(function (f) { if (!hit && f.key === key) hit = f.label; });
       });
       return hit;
+    },
+
+    /* השדה שמייצג את המסמך, כשהכלל הכללי היה בוחר שדה ששייך למסמך אחר:
+       ברישיון נהיגה יש גם תעודת זהות. DEC-60 */
+    mainKey: function (key) {
+      var f = T[key] && T[key].fields.filter(function (x) { return x.main; })[0];
+      return f ? f.key : null;
+    },
+
+    /* הסדר שנבחר לסוג הזה, או null */
+    chosenOrder: function (key) {
+      var o = (window.Settings.get(window.CONFIG.K.fieldOrder) || {})[key];
+      return Array.isArray(o) && o.length ? o : null;
+    },
+
+    /* השדות בסדר שהמשתמש קבע. מה שאינו ברשימה בא אחריה, בסדר השמור */
+    ordered: function (doc) {
+      var main = API.mainKey(doc.typeKey);
+      var order = API.chosenOrder(doc.typeKey) || (main ? [main] : []);
+      function at(f) { var i = order.indexOf(f.key); return i === -1 ? order.length : i; }
+      return (doc.fields || []).slice().sort(function (a, b) { return at(a) - at(b); });
     },
 
     /* פורמט ה-MRZ קובע את סוג המסמך, ולא להפך: TD3 הוא דרכון, TD1 הוא ת״ז */

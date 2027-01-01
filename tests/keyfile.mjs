@@ -49,7 +49,7 @@ const a = await device('א');
 /* ---------- הטבלה היא המקור ---------- */
 console.log('\n— הטבלה קובעת, לא הקוד —');
 const table = await a.evaluate(() => window.CONFIG.KEYFILE.FIELDS.map(f => f.key));
-t('שש שורות בטבלה', table.length === 6, table.join(','));
+t('שבע שורות בטבלה', table.length === 7, table.join(','));
 t('והשדות שהמשתמש אינו יכול לנחש כולם בה',
   ['bridgeUrl', 'bridgeToken', 'driveClientId', 'geminiKey'].every(k => table.includes(k)),
   table.join(','));
@@ -143,6 +143,25 @@ const merged = await a.evaluate(async () => {
   return { n, gem: S.get(C.K.geminiKey), url: S.get(C.K.bridgeUrl) };
 });
 t('קובץ שנושא מפתח אחד כותב אחד', merged.n === 1);
+const ord = await a.evaluate(async () => {
+  const S = window.Settings, K = window.CONFIG.K.fieldOrder, KF = window.KeyFile;
+  const wrap = keys => JSON.stringify({ app: 'family-vault', kind: 'keys', format: 1, keys });
+  await S.set(K, { passport: ['birthDate'] });
+  const had = KF.build().keys[K];
+  const got = KF.parse(wrap({ [K]: { id_card: ['fullName', 7], זר: ['x'], passport: 'לא-מערך' } }));
+  await KF.apply(got);
+  const after = S.get(K);
+  await KF.apply({ geminiKey: 'AIzaחדש' });
+  const kept = S.get(K), row = KF.rows(got)[0];
+  await S.set(K, {});
+  return { had, got: got[K], after, kept, row, empty: KF.build().keys[K] };
+});
+t('סדר השדות נוסע בקובץ', JSON.stringify(ord.had) === '{"passport":["birthDate"]}');
+t('סוג זר וערך פגום נזרקים', JSON.stringify(ord.got) === '{"id_card":["fullName"]}', JSON.stringify(ord.got));
+t('טעינה מצטרפת לסדר שכבר נקבע', Object.keys(ord.after).sort().join() === 'id_card,passport');
+t('וקובץ ישן בלי סדר אינו מוחק אותו', Object.keys(ord.kept).length === 2);
+t('והוא מוצג לפני האישור בשם הסוג', ord.row.label === 'סדר השדות' && ord.row.text === 'תעודת זהות', ord.row.text);
+t('בלי סידור אין מה לשלוח', ord.empty === undefined);
 t('והמפתח הוחלף', merged.gem === 'AIzaחדש');
 t('והגשר שלא היה בקובץ נשאר', merged.url === URL_EXEC);
 await a.evaluate(g => window.Settings.set(window.CONFIG.K.geminiKey, g), GKEY);

@@ -378,6 +378,55 @@ await o.waitForSelector('.st');
 t('והבחירה בשתיים נשמרת', (await o.locator('.wrow').count()) === 2);
 await o.context().close();
 
+console.log('\n— סדר השדות —');
+{
+  const r = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'he-IL', hasTouch: true, reducedMotion: 'reduce' });
+  r.on('pageerror', e => errs.push(e.message));
+  await r.goto(BASE);
+  await r.waitForSelector('.scr-title');
+  await r.evaluate(async () => {
+    const f = (key, label, kind, value) => ({ key, label, kind, value, verified: true });
+    await window.DB.saveEntity({ id: 'x', type: 'person', name: 'נועם', color: '#4B6B7A', sortOrder: 1 });
+    const lic = (id, no) => window.DB.saveDoc({ id, entityId: 'x', typeKey: 'driving_license', title: 'רישיון ' + id, files: [], notes: '', expiryDate: '2040-01-01', deleted: 0,
+      fields: [f('idNumber', 'מספר תעודת זהות', 'id', '123456782'), f('licenseNumber', 'מספר רישיון', 'text', no), f('classes', 'דרגות', 'text', 'B')] }, []);
+    await lic('l1', '4183920'); await lic('l2', '');
+    await window.App.render();
+  });
+  const strip = async () => {
+    await r.evaluate(() => { location.hash = '#/entities'; return window.App.render(); });
+    if (!await r.locator('.wall-open').count()) await r.click('.st');
+    await r.waitForSelector('.wall-open');
+    return r.$$eval('.wall-open .row-v', x => x.map(y => y.textContent));
+  };
+  let v = await strip();
+  t('ברישיון נהיגה מוצג מספר הרישיון, ולא תעודת הזהות', v.length === 1 && v[0].includes('4183920'), v.join());
+  const band = await r.evaluate(async () => { location.hash = '#/entity/x'; await window.App.render(); return [...document.querySelectorAll('.dc-no')].map(x => x.textContent); });
+  t('וגם בעמוד הישות', band.some(x => x.includes('4183920')) && !band.some(x => x.includes('6782')), band.join());
+
+  const openSheet = async () => { await r.evaluate(() => { location.hash = '#/doc/l1'; }); await r.click('#doc-order'); await r.waitForTimeout(250); };
+  const keys = () => r.$$eval('.forder-i', x => x.map(y => y.dataset.key).join());
+  await openSheet();
+  t('הרשימה נפתחת כשמה שמוצג היום ראשון', await keys() === 'licenseNumber,idNumber,classes', await keys());
+  t('מספר רגיש ממוסך גם כאן', /••/.test(await r.textContent('.forder-i[data-key="idNumber"]')));
+  const from = await r.locator('.forder-i[data-key="classes"]').boundingBox(), top = await r.locator('.forder-i').first().boundingBox();
+  await r.mouse.move(from.x + 150, from.y + 20); await r.mouse.down(); await r.waitForTimeout(450);
+  await r.mouse.move(from.x + 150, top.y + 30, { steps: 6 }); await r.mouse.move(from.x + 150, top.y + 4, { steps: 4 });
+  await r.waitForTimeout(80); await r.mouse.up(); await r.waitForTimeout(300);
+  t('גרירה מעלה שדה לראש', (await keys()).startsWith('classes,'), await keys());
+  await r.click('.sheet .btn:has-text("שמירה")');
+  await r.waitForFunction(() => !document.querySelector('.sheet'));
+  t('מסך המסמך מציג לפי הסדר', (await r.textContent('.rows .row-l >> nth=0')) === 'דרגות');
+  await r.reload(); await r.waitForSelector('.scr');
+  v = await strip();
+  t('הקיר מציג את מה שנבחר, בכל המסמכים מהסוג, גם אחרי רענון', v.length === 2 && v.every(x => x.trim() === 'B'), v.join());
+  await openSheet();
+  await r.click('.sheet .btn:has-text("חזרה לסדר הרגיל")');
+  await r.waitForFunction(() => !document.querySelector('.sheet'));
+  v = await strip();
+  t('ואפשר לחזור לסדר הרגיל', v.length === 1 && v[0].includes('4183920'), v.join());
+  await r.close();
+}
+
 console.log('\n— מעבר מעיצוב קודם —');
 const moved = await q.evaluate(async () => {
   await window.DB.setSetting('skin', 'cards');

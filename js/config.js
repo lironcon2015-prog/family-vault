@@ -109,7 +109,8 @@
       /* שם חדש לאותה הגדרה: מי שבחר עיצוב לפני הקיר מתחיל ממנו, והישנים
          נשארים לבחירה. DEC-55 */
       skin: 'design',
-      wallRows: 'wallRows'
+      wallRows: 'wallRows',
+      fieldOrder: 'fieldOrder'
     },
 
     /* המפתחות היחידים שממורים ל-localStorage — SPEC §3.5 */
@@ -208,7 +209,8 @@
       { key: K.bridgeToken,   label: 'סוד הגשר',          type: 'text', secret: true },
       { key: K.driveClientId, label: 'מזהה לקוח של גוגל', type: 'text' },
       { key: K.geminiKey,     label: 'מפתח Gemini',       type: 'text', secret: true },
-      { key: K.geminiModels,  label: 'מפל המודלים',       type: 'list', pref: true }
+      { key: K.geminiModels,  label: 'מפל המודלים',       type: 'list', pref: true },
+      { key: K.fieldOrder,    label: 'סדר השדות',         type: 'order', pref: true }
     ]
   };
 

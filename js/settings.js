@@ -13,6 +13,8 @@
   DEFAULTS[C.K.typeface] = C.DEFAULT_TYPEFACE;
   DEFAULTS[C.K.skin] = C.DEFAULT_SKIN;
   DEFAULTS[C.K.wallRows] = C.WALL_ROWS[0].key;
+  /* סוג מסמך ← רשימת מפתחות שדה. סוג שלא סודר אינו מופיע. DEC-60 */
+  DEFAULTS[C.K.fieldOrder] = {};
   DEFAULTS[C.K.geminiKey] = '';
     DEFAULTS[C.K.geminiConsentText] = false;
   DEFAULTS[C.K.geminiConsentImage] = false;

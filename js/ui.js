@@ -466,7 +466,8 @@
       var el = scroller();
       if (movesX && el === container) { container.scrollLeft += (rtl() ? -d : d); return; }
       if (el) el.scrollTop += d;
-      else window.scrollBy(0, d);
+      /* בתוך גיליון, החלון הוא הרקע ואסור שיזוז */
+      else if (!container.closest('.sheet')) window.scrollBy(0, d);
     }
 
     /* המקום שהכרטיס תופס בזרימה, בלי ההזזה שרוכבת עליו. המדידה מנטרלת
