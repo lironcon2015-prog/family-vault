@@ -16,6 +16,8 @@
 
   var _syncing = false;
   var _timer = null;
+  var _run = null;
+  var _again = false;
 
   var Sync = {};
 
@@ -177,95 +179,159 @@
     return !!(Sync.transport && Sync.transport.connected && Sync.transport.connected());
   };
 
+  /* ניסיון חוזר לתקלה שחולפת מעצמה. באייפון הבקשה הראשונה אחרי חזרה לאפליקציה
+     נופלת לא פעם, וניסיון יחיד השאיר את הגיבוי עצור עד הפתיחה הבאה. */
+  Sync.RETRY_MS = [1500, 5000];
+
+  function attempt(what, fn) {
+    var waits = Sync.RETRY_MS.slice();
+    function go() {
+      return Promise.resolve().then(fn).catch(function (e) {
+        if (!waits.length || !(e && e.transient)) {
+          throw new Error(what + ': ' + ((e && e.message) || String(e)));
+        }
+        return new Promise(function (r) { setTimeout(r, waits.shift()); }).then(go);
+      });
+    }
+    return go();
+  }
+
+  function putDb() {
+    return Sync.exportDb().then(function (db) {
+      /* קובץ שעוד לא עלה אינו קיים עבור מכשיר אחר. בלי הסינון הוא היה נוחת
+         שם כשורה ריקה שאי אפשר לפתוח, ונשאר כפול אחרי שהקובץ עולה. */
+      db.docs.forEach(function (d) {
+        d.files = (d.files || []).filter(function (f) { return f.driveFileId; });
+      });
+      return attempt('שמירת הרשומות', function () { return Sync.transport.putDb(db); });
+    });
+  }
+
+  /* הסדר הוא העניין: **הרשומות קודם, הקבצים אחר כך.** הרשומות הן קילובייטים
+     ומה שאי אפשר לשחזר; הקבצים איטיים, ואחד מהם עלול להיכשל. כשהסדר היה הפוך,
+     קובץ אחד שלא עלה עצר את הגיבוי של הכול. */
   Sync.run = function (opts) {
     opts = opts || {};
 
     /* בלי המנעול הזה, שתי הרצות במקביל עושות קריאה וכתיבה בסדר משתנה
-       ואחת דורסת את השנייה. נאביגו סימנה את זה כתקלה שכבר קרתה להם. */
-    if (_syncing) return Promise.resolve({ skipped: 'busy' });
+       ואחת דורסת את השנייה. נאביגו סימנה את זה כתקלה שכבר קרתה להם.
+       מי שבא באמצע אינו נזרק: ההרצה הבאה נרשמת. ומי שלחץ בידיים מחכה לה
+       ומקבל את התוצאה שלה, כי ההרצה שכבר רצה אולי קראה את המאגר לפני
+       השינוי שבגללו הוא לחץ. */
+    if (_syncing) {
+      _again = true;
+      if (opts.silent !== false) return Promise.resolve({ skipped: 'busy' });
+      return _run.then(function () {
+        Sync.cancelQueue();
+        return Sync.run(opts);
+      });
+    }
     if (!Sync.ready()) return Promise.resolve({ skipped: 'not-connected' });
 
     _syncing = true;
+    _again = false;
     _timer = null;
     emit('start');
 
     var T = Sync.transport;
 
-    return T.getDb()
+    _run = attempt('קריאת הגיבוי', function () { return T.getDb(); })
       .then(function (remote) { return Sync.merge(remote).then(function (m) {
         return { remote: remote, m: m };
       }); })
       .then(function (ctx) {
-        return pushBlobs().then(function (pushed) {
-          return { ctx: ctx, pushed: pushed };
-        });
+        if (ctx.m.localChanged) changed();
+        return (ctx.m.needUpload || !ctx.remote ? putDb() : Promise.resolve())
+          .then(pushBlobs)
+          .then(function (p) {
+            return (p.sent ? putDb() : Promise.resolve()).then(function () {
+              return S.set(C.K.lastSync, U.now());
+            }).then(function () {
+              return S.set(C.K.syncIssue, issue(p.failed));
+            }).then(function () {
+              emit(p.failed.length ? 'partial' : 'done', issue(p.failed));
+              return { ok: true, localChanged: ctx.m.localChanged, failed: p.failed };
+            });
+          });
       })
-      .then(function (x) {
-        return pullBlobs().then(function () { return x; });
-      })
-      .then(function (x) {
-        if (x.ctx.m.needUpload || x.pushed || !x.ctx.remote) {
-          return Sync.exportDb().then(function (db) { return T.putDb(db); }).then(function () { return x; });
-        }
-        return x;
-      })
-      .then(function (x) {
-        return S.set(C.K.lastSync, U.now()).then(function () {
-          emit('done');
-          if (x.ctx.m.localChanged) document.dispatchEvent(new CustomEvent('fv-data'));
-          return { ok: true, localChanged: x.ctx.m.localChanged };
+      .then(function (r) {
+        return pullBlobs().then(function (n) {
+          if (n) changed();
+          return r;
         });
       })
       .catch(function (e) {
-        emit('error', e && e.message);
-        return { error: (e && e.message) || String(e) };
+        var msg = (e && e.message) || String(e);
+        emit('error', msg);
+        return S.set(C.K.syncIssue, msg).then(function () { return { error: msg }; });
       })
-      .then(function (r) { _syncing = false; return r; });
+      .then(function (r) {
+        _syncing = false;
+        _run = null;
+        if (_again) Sync.queue();
+        return r;
+      });
+    return _run;
   };
 
+  function changed() { document.dispatchEvent(new CustomEvent('fv-data')); }
+
+  /* שם, משקל וסיבה. בלי המשקל אי אפשר להבחין בין קובץ כבד מדי לבין תקלה */
+  function issue(failed) {
+    if (!failed.length) return '';
+    return U.count(failed.length, 'קובץ אחד לא עלה', 'קבצים לא עלו') + ' · ' +
+      failed.map(function (f) { return f.name + ' (' + U.bytes(f.size) + ') — ' + f.error; }).join(' · ');
+  }
+
   /* קבצים מקומיים שטרם עלו. מסמך מסוג שאינו שומר קבצים לא מגיע לכאן
-     ממילא, כי אין לו files[]. */
+     ממילא, כי אין לו files[]. כל קובץ לעצמו: מי שנכשל נרשם בשמו, והשאר
+     ממשיכים. */
   function pushBlobs() {
     var T = Sync.transport;
     return DB.all('docs').then(function (docs) {
-      var pending = [];
+      var pending = [], out = { sent: 0, failed: [] };
       docs.forEach(function (d) {
         if (d.deleted) return;
         (d.files || []).forEach(function (f) {
-          if (f.blobId && !f.driveFileId) pending.push({ doc: d, file: f });
+          if (f.blobId && !f.driveFileId) pending.push({ docId: d.id, file: f });
         });
       });
-      if (!pending.length) return false;
 
       return pending.reduce(function (chain, item) {
         return chain.then(function () {
           return DB.blob(item.file.blobId).then(function (rec) {
             if (!rec) return null;
-            return T.uploadBlob(item.doc.id, item.file.name, rec.mime, rec.data)
+            return T.uploadBlob(item.docId, item.file.name, rec.mime, rec.data)
               .then(function (driveFileId) {
-                item.file.driveFileId = driveFileId;
+                out.sent++;
                 /* חותמת חדשה, כדי שהמכשיר השני ילמד את ה-driveFileId */
-                return DB.saveDoc(item.doc, []);
+                return DB.patchFile(item.docId, 'blobId', item.file.blobId,
+                  { driveFileId: driveFileId }, { touch: true });
               });
+          }).catch(function (e) {
+            out.failed.push({ docId: item.docId, name: item.file.name, size: item.file.size,
+              error: (e && e.message) || String(e) });
           });
         });
-      }, Promise.resolve()).then(function () { return true; });
+      }, Promise.resolve()).then(function () { return out; });
     });
   }
 
-  /* קבצים שקיימים בדרייב ואין לנו מקומית — מורדים לקאש כדי שיהיו אופליין. */
+  /* קבצים שקיימים בדרייב ואין לנו מקומית — מורדים לקאש כדי שיהיו אופליין.
+     אחרון בתור, ונעצר כשמשהו חדש מחכה לגיבוי: קאש יכול לחכות, שינוי לא. */
   function pullBlobs() {
     var T = Sync.transport;
     return DB.all('docs').then(function (docs) {
-      var missing = [];
+      var missing = [], n = 0;
       docs.forEach(function (d) {
         if (d.deleted) return;
         (d.files || []).forEach(function (f) {
-          if (!f.blobId && f.driveFileId) missing.push({ doc: d, file: f });
+          if (!f.blobId && f.driveFileId) missing.push({ docId: d.id, file: f });
         });
       });
       return missing.reduce(function (chain, item) {
         return chain.then(function () {
+          if (_again) return null;
           /* קובץ מקושר יורד מהמקור שלו. תחבורה שאינה יודעת לקרוא מקורות
              (OAuth) משאירה אותו בלי blob, והמסך מוריד אותו כשיש גשר. */
           var f = item.file;
@@ -274,14 +340,14 @@
             : T.downloadBlob(f.driveFileId);
           return get.then(function (blob) {
             var id = U.id();
-            item.file.blobId = id;
-            return DB.saveDoc(item.doc, [{
-              id: id, docId: item.doc.id, data: blob,
-              mime: item.file.mime, size: blob.size
-            }]);
+            /* בלי חותמת: `blobId` הוא עניין של המכשיר הזה בלבד, וחותמת חדשה
+               הייתה גוברת על עריכה אמיתית שנעשתה במכשיר אחר. */
+            return DB.patchFile(item.docId, 'driveFileId', f.driveFileId, { blobId: id },
+              { blob: { id: id, docId: item.docId, data: blob, mime: f.mime, size: blob.size } })
+              .then(function (hit) { if (hit) n++; });
           }).catch(function () { return null; });
         });
-      }, Promise.resolve());
+      }, Promise.resolve()).then(function () { return n; });
     });
   }
 

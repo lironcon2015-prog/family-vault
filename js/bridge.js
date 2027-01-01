@@ -20,11 +20,35 @@
 
   var B = {};
 
-  function url() { return String(S.get(C.K.bridgeUrl) || '').trim(); }
+  /* סימני כיוון בלתי נראים נדבקים לכתובת שהועתקה מטקסט עברי, `trim` אינו
+     מסיר אותם, וגוגל עונה עליהם 404. */
+  function url() {
+    return String(S.get(C.K.bridgeUrl) || '')
+      .replace(/[\s\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, '');
+  }
   function secret() { return String(S.get(C.K.bridgeToken) || '').trim(); }
 
   /* אין סשן שפג, ולכן "מחובר" פירושו "מוגדר". זה כל ההבדל מול OAuth. */
   B.connected = function () { return !!url() && !!secret(); };
+
+  /* תקלה שחולפת מעצמה מסומנת, כדי שמי שקורא יידע שכדאי לנסות שוב */
+  function passing(msg) { var e = new Error(msg); e.transient = true; return e; }
+
+  /* הדפדפן אינו אומר למה בקשה נפלה: ניתוק, ודף שגיאה של גוגל שאין בו כותרת
+     CORS, נראים אותו דבר. בקשה ב-`no-cors` אינה מאפשרת לקרוא את התשובה, אבל
+     היא מצליחה אם מישהו ענה — וזה כל מה שחסר כדי להגיד את האמת.
+     `file` — בקשה שנושאת קובץ: הקריאה שלפניה עברה, ולכן הכתובת תקינה
+     והתקלה היא בקובץ. */
+  function whyDown(file) {
+    return window.U.fetchT(url(), { mode: 'no-cors', cache: 'no-store' }, C.NET_PROBE_MS, 'x')
+      .then(function () {
+        return passing(file ? 'גוגל החזירה שגיאה על הקובץ הזה'
+          : 'גוגל ענתה בדף שגיאה ולא הגשר. אם זה קורה בכל ניסיון — ' +
+            'ודא שהכתובת היא של הפריסה הפעילה ושההרשאות אושרו');
+      }, function () {
+        return passing('אין חיבור לגשר — בדוק את הרשת ונסה שוב');
+      });
+  }
 
   B.call = function (action, params) {
     if (!B.connected()) {
@@ -44,24 +68,29 @@
        את כל הגיבוי של התקציב. 30 שניות לא הספיקו בסלולר. */
     var slow = action === 'upload' || action === 'download' ||
                action === 'linkDownload' || action === 'linkManifest';
-    return window.U.fetchT(url(), { method: 'POST', body: JSON.stringify(body) },
-      slow ? C.NET_BLOB_TIMEOUT_MS : C.NET_TIMEOUT_MS,
-      'הגשר לא ענה בזמן — בדוק את הכתובת ואת הרשת')
+    var ms = slow ? C.NET_BLOB_TIMEOUT_MS : C.NET_TIMEOUT_MS;
+    var late = 'הגשר לא ענה בזמן — בדוק את הכתובת ואת הרשת';
+    return window.U.fetchT(url(), { method: 'POST', body: JSON.stringify(body) }, ms, late)
       .then(function (r) {
         /* 404 אינו תשובה של הגשר — הגשר עונה 200 גם על סוד שגוי. זו גוגל
            שלא מצאה פריסה פעילה בכתובת: רגעית בזמן פריסה, או קבועה אם
            הכתובת שייכת לפריסה שהועברה לארכיון. */
         if (r.status === 404) {
-          throw new Error('גוגל לא מצאה את הגשר בכתובת הזו (404). אם פרסת עכשיו גרסה חדשה — ' +
+          throw passing('גוגל לא מצאה את הגשר בכתובת הזו (404). אם פרסת עכשיו גרסה חדשה — ' +
             'נסה שוב בעוד רגע. אחרת ודא שהכתובת בהגדרות היא של הפריסה הפעילה.');
         }
-        if (!r.ok) throw new Error('הגשר החזיר שגיאה (' + r.status + ')');
-        return r.text();
+        if (!r.ok) {
+          var bad = 'הגשר החזיר שגיאה (' + r.status + ')';
+          throw r.status >= 500 ? passing(bad) : new Error(bad);
+        }
+        return window.U.within(r.text(), ms, late).catch(function (e) {
+          throw passing(e.message === late ? late : 'התשובה נקטעה באמצע');
+        });
       }, function (e) {
         /* תקרת הזמן כבר ניסחה הודעה משלה, ואסור להחליף אותה ב"אין חיבור" —
            גשר שעונה לאט אינו גשר שאינו קיים. */
-        if (e && /לא ענה בזמן/.test(e.message || '')) throw e;
-        throw new Error('אין חיבור לגשר — בדוק את הכתובת ואת הרשת');
+        if (e && /לא ענה בזמן/.test(e.message || '')) throw passing(e.message);
+        return whyDown(slow).then(function (err) { throw err; });
       })
       .then(function (text) {
         var j;

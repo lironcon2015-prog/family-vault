@@ -120,13 +120,54 @@
     });
   };
 
+  /* המזהים של הקובץ שייכים למאגר ולא למסך. הסנכרון רושם `driveFileId` בזמן
+     שהמסך מחזיק עותק שנקרא לפניו, ושמירה מהעותק הזה הייתה מוחקת את המזהה —
+     והקובץ היה עולה לדרייב פעם שנייה. לכן כל כתיבה של מסמך קוראת קודם את
+     הרשומה השמורה, באותה טרנזקציה, ומשלימה ממנה את מה שחסר בעותק. קובץ
+     שהחליף בעלים ("שמור עותק בכספת", DEC-47) איבד את המזהה בכוונה. */
+  function putDoc(store, doc) {
+    store.get(doc.id).onsuccess = function (e) {
+      var old = (e.target.result && e.target.result.files) || [];
+      (doc.files || []).forEach(function (f) {
+        old.forEach(function (o) {
+          if ((f.src || '') !== (o.src || '')) return;
+          if (!f.driveFileId && f.blobId && f.blobId === o.blobId) f.driveFileId = o.driveFileId || null;
+          if (!f.blobId && f.driveFileId && f.driveFileId === o.driveFileId) f.blobId = o.blobId || null;
+        });
+      });
+      store.put(doc);
+    };
+  }
+
+  /* מה שהסנכרון יודע על קובץ אחד, על הרשומה **כפי שהיא עכשיו**. הוא מחזיק
+     עותק שנקרא לפני ההעלאה, וכתיבה של העותק הזה מחקה כל עריכה שנעשתה בזמן
+     שהקובץ עלה. מסמך שנמחק או קובץ שהוסר בינתיים — לא נכתב כלום.
+     `touch` — רק כשמכשיר אחר צריך ללמוד את השינוי. */
+  DB.patchFile = function (docId, key, value, patch, o) {
+    o = o || {};
+    return tx(['docs', 'blobs'], 'readwrite').then(function (t) {
+      var store = t.objectStore('docs'), hit = false;
+      store.get(docId).onsuccess = function (e) {
+        var rec = e.target.result;
+        var f = rec && !rec.deleted && (rec.files || []).filter(function (x) { return x[key] === value; })[0];
+        if (!f) return;
+        hit = true;
+        Object.keys(patch).forEach(function (k) { f[k] = patch[k]; });
+        if (o.touch) rec.updatedAt = U.now();
+        store.put(rec);
+        if (o.blob) t.objectStore('blobs').put(o.blob);
+      };
+      return done(t).then(function () { return hit; });
+    });
+  };
+
   /* טרנזקציה אחת מעל docs ו-blobs — כישלון באמצע לא משאיר מסמך בלי הקובץ.
      SPEC §7.4 */
   DB.saveDoc = function (doc, newBlobs) {
     doc.updatedAt = U.now();
     if (doc.deleted == null) doc.deleted = 0;
     return tx(['docs', 'blobs'], 'readwrite').then(function (t) {
-      t.objectStore('docs').put(doc);
+      putDoc(t.objectStore('docs'), doc);
       var bs = t.objectStore('blobs');
       (newBlobs || []).forEach(function (b) { bs.put(b); });
       return done(t).then(function () { return doc; }).then(wrote);
@@ -168,7 +209,7 @@
       var store = t.objectStore('docs');
       newDoc.updatedAt = U.now();
       if (newDoc.deleted == null) newDoc.deleted = 0;
-      store.put(newDoc);
+      putDoc(store, newDoc);
       var bs = t.objectStore('blobs');
       (newBlobs || []).forEach(function (b) { bs.put(b); });
 
@@ -189,7 +230,7 @@
     doc.files = (doc.files || []).filter(function (f) { return f.blobId !== blobId; });
     doc.updatedAt = U.now();
     return tx(['docs', 'blobs'], 'readwrite').then(function (t) {
-      t.objectStore('docs').put(doc);
+      putDoc(t.objectStore('docs'), doc);
       t.objectStore('blobs').delete(blobId);
       return done(t).then(function () { return doc; }).then(wrote);
     });

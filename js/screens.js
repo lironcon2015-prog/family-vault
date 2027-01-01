@@ -2266,6 +2266,16 @@
     location.hash = '#/settings';
   };
 
+  /* מה שקרה בסנכרון, כמו שהוא. הרצה שדולגה אינה הרצה שהצליחה. */
+  function syncSays(r) {
+    if (r && r.error) return 'הסנכרון נכשל · ' + r.error;
+    if (!r || r.skipped) return 'הסנכרון לא רץ';
+    if (r.failed && r.failed.length) {
+      return 'הרשומות גובו · ' + U.count(r.failed.length, 'קובץ אחד לא עלה', 'קבצים לא עלו');
+    }
+    return 'הסנכרון הושלם';
+  }
+
   Screens.settings = function () {
     if (gotoSect) {
       var target = gotoSect;
@@ -2481,6 +2491,10 @@
       ]));
     }
 
+    if (S.get(C.K.syncIssue)) {
+      driveKids.push(U.el('p', { class: 'notice notice-warn', role: 'status', text: S.get(C.K.syncIssue) }));
+    }
+
     /* המחוון עצמו הוא נקודה בת שמונה פיקסלים בפינה, וללא הסבר הוא נראה
        כמו תקלה בתצוגה. השאלה נשאלה, ולכן התשובה יושבת ליד ההגדרה. */
     driveKids.push(U.el('p', { class: 'muted small', text:
@@ -2558,7 +2572,8 @@
             bridgeMsg.textContent = '';
             UI.toast('הגשר עונה · ' + name);
             return window.Sync.run({ silent: false });
-          }).then(function () {
+          }).then(function (r) {
+            UI.toast(syncSays(r));
             btn.disabled = false;
             window.App.render();
           }, function (err) {
@@ -2574,7 +2589,7 @@
           onClick: function () {
             UI.toast('מסנכרן…');
             window.Sync.run({ silent: false }).then(function (r) {
-              UI.toast(r.error ? 'הסנכרון נכשל: ' + r.error : 'הסנכרון הושלם');
+              UI.toast(syncSays(r));
               window.App.render();
             });
           }
@@ -2663,7 +2678,8 @@
           driveMsg.textContent = '';
           UI.toast('מחובר');
           return window.Sync.run({ silent: false });
-        }).then(function () {
+        }).then(function (r) {
+          UI.toast(syncSays(r));
           window.App.render();
         }).catch(function (e) {
           driveMsg.textContent = e.message;
@@ -2677,7 +2693,7 @@
         onClick: function () {
           UI.toast('מסנכרן…');
           window.Sync.run({ silent: false }).then(function (r) {
-            UI.toast(r.error ? 'הסנכרון נכשל: ' + r.error : 'הסנכרון הושלם');
+            UI.toast(syncSays(r));
             window.App.render();
           });
         }
@@ -2690,7 +2706,8 @@
       'בדיוק כמו כל קובץ אחר בחשבון הגוגל שלך — לא יותר. דרכונים אינם עולים.' }));
 
     wrap.appendChild(section('backup', 'גיבוי לדרייב',
-      connected ? 'מחובר' : 'לא מחובר — הכל רק במכשיר הזה', driveKids));
+      !connected ? 'לא מחובר — הכל רק במכשיר הזה'
+        : S.get(C.K.syncIssue) ? 'הגיבוי לא הושלם' : 'מחובר', driveKids));
 
     /* ---- מסמכים מקושרים — DEC-47 ----
        שורה לכל מקור בטבלה. המצב נאמר במילים: למה מקושר, או למה לא. */
@@ -2906,7 +2923,7 @@
             if (!window.App.transport().connected()) return null;
             UI.toast('מסנכרן…');
             return window.Sync.run({ silent: false }).then(function (r) {
-              UI.toast(r.error ? 'הסנכרון נכשל: ' + r.error : 'הסנכרון הושלם');
+              UI.toast(syncSays(r));
             });
           }).then(function () { window.App.render(); });
         });

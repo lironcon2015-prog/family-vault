@@ -94,6 +94,16 @@
     });
   };
 
+  /* אותה תקרה על מה שבא אחרי הכותרות. `fetchT` עוצר את השעון כשהתשובה
+     מתחילה, וגוף שנתקע באמצע היה תולה את הסנכרון לתמיד. */
+  U.within = function (p, ms, onTimeout) {
+    return new Promise(function (res, rej) {
+      var timer = setTimeout(function () { rej(new Error(onTimeout)); }, ms);
+      p.then(function (v) { clearTimeout(timer); res(v); },
+        function (e) { clearTimeout(timer); rej(e); });
+    });
+  };
+
   /* ספירת ימים בעברית — "בעוד 1 ימים" הוא טקסט שבור */
   U.daysAhead = function (n) {
     if (n === 1) return 'מחר';

@@ -223,12 +223,11 @@
      שהמסך יכריז על השינוי פעם אחת ולא ישנה רשימה בשקט. */
   /* תקלה שחולפת מעצמה: 404 בזמן פריסה, גשר שהתעורר לאט, רשת שנפלה לרגע.
      ניסיון אחד נוסף מעלים את רובן לפני שהן מגיעות למסך. */
-  var TRANSIENT = /לא ענה בזמן|\(404\)|\(5\d\d\)|אין חיבור לגשר/;
   L.RETRY_MS = 1500;
 
   function withRetry(fn) {
     return fn().catch(function (e) {
-      if (!TRANSIENT.test((e && e.message) || '')) throw e;
+      if (!e || !e.transient) throw e;
       return new Promise(function (res) { setTimeout(res, L.RETRY_MS); }).then(fn);
     });
   }

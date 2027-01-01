@@ -151,9 +151,10 @@
 
   function paintSync(state) {
     if (!syncDot) return;
-    syncDot.className = 'syncdot ' + state;
+    syncDot.className = 'syncdot ' + (state === 'partial' ? 'error' : state);
     syncDot.setAttribute('aria-label',
-      state === 'start' ? 'מסנכרן' : state === 'error' ? 'הסנכרון נכשל' : 'מסונכרן');
+      state === 'start' ? 'מסנכרן' : state === 'error' ? 'הסנכרון נכשל' :
+      state === 'partial' ? 'קובץ לא עלה לגיבוי' : 'מסונכרן');
     if (state === 'done') setTimeout(function () {
       if (syncDot.classList.contains('done')) syncDot.className = 'syncdot';
     }, 1800);
@@ -592,6 +593,9 @@
       locked = false;
       document.body.classList.remove('locked');
       App.render();
+      /* מי שנכנס עם קוד הוא מי שפתח את האפליקציה. בלי השורה הזאת פתיחה
+         נעולה לא גיבתה כלום. */
+      window.Sync.run({ silent: true });
     }));
   }
 
@@ -740,10 +744,17 @@
        שנאביגו ממליצה עליה ואין לה — visibilitychange מכסה את רוב המקרים
        בנייד, אבל לא את מי שהאפליקציה פתוחה אצלו כשהרשת חוזרת. */
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible') window.Sync.run({ silent: true });
+      if (document.visibilityState !== 'visible') return;
+      setTimeout(function () {
+        if (document.visibilityState === 'visible') window.Sync.run({ silent: true });
+      }, C.RESUME_DELAY_MS);
     });
     window.addEventListener('online', function () { window.Sync.run({ silent: true }); });
-    document.addEventListener('fv-data', function () { App.render(); });
+    /* שינוי ממכשיר אחר אינו בונה מחדש טופס פתוח — מה שהוקלד בו היה נמחק.
+       היציאה מהטופס מרנדרת ממילא, מהמאגר. */
+    document.addEventListener('fv-data', function () {
+      if (!document.body.classList.contains('form-mode')) App.render();
+    });
     document.addEventListener('fv-sync', function (e) { paintSync(e.detail.state); });
 
     DB.open()

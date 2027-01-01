@@ -68,6 +68,10 @@
        דקות, ולנתק העלאה תקינה זה גרוע יותר מלחכות לה. */
     NET_TIMEOUT_MS: 30 * 1000,
     NET_BLOB_TIMEOUT_MS: 4 * 60 * 1000,
+    /* כמה לחכות לבדיקה "יש בכלל מי שעונה" אחרי שבקשה נפלה */
+    NET_PROBE_MS: 8 * 1000,
+    /* iOS מפיל בקשה שיוצאת ברגע שהאפליקציה חוזרת למסך */
+    RESUME_DELAY_MS: 1200,
 
     DEFAULT_PALETTE: 'a',
     DEFAULT_TYPEFACE: 'assistant',
@@ -96,6 +100,7 @@
       driveFolderId: 'driveFolderId',
       driveDbFileId: 'driveDbFileId',
       lastSync: 'lastSync',
+      syncIssue: 'syncIssue',
       recentFields: 'recentFields',
       lastNoticeDay: 'lastNoticeDay',
       lastNoticeSig: 'lastNoticeSig',
