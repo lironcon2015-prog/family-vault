@@ -230,6 +230,35 @@ async function press() {
   return { g, r, files: g.db().docs.filter(x => x.files.length).map(x => x.id).sort().join() };
 }
 
+/* קובץ שמעל התקרה מסומן "רק בטלפון הזה" דרך המסך, ואז חוזר לגיבוי */
+async function local() {
+  const g = await bridge();
+  const d = await device(g);
+  await d.p.evaluate(async () => { CONFIG.BRIDGE_MAX_BYTES = 1000; await add('aa-doc', 'heavy.pdf'); Sync.cancelQueue(); });
+  await d.run();
+  const before = await d.p.evaluate(() => Settings.get(CONFIG.K.syncIssue));
+  await d.p.evaluate(() => { location.hash = '#/doc/aa-doc'; });
+  const pick = async name => { await d.p.click('.file-row .iconbtn'); await d.p.click(`.route:has-text("${name}")`); };
+  await pick('לשמור רק בטלפון הזה');
+  await d.p.click('.sheet-actions .btn:has-text("לשמור רק כאן")');
+  await d.p.waitForSelector('.file-local');
+  await until(() => d.p.evaluate(() => !Settings.get(CONFIG.K.syncIssue) && !Sync.busy()), 7000);
+  const r = await d.run();
+  const after = await d.p.evaluate(() => Settings.get(CONFIG.K.syncIssue));
+  const dot = await d.p.locator('.syncdot.error').count();
+  const rec = g.db().docs.find(x => x.id === 'aa-doc');
+  const kept = await d.p.evaluate(() => DB.blob('b-aa-doc').then(b => !!b));
+  /* מכשיר אחר עורך את המסמך: הסימון והקובץ נשארים כאן */
+  const e = await device(g);
+  await e.p.evaluate(async () => { const x = await DB.get('docs', 'aa-doc'); x.notes = 'משם'; await DB.saveDoc(x, []); Sync.cancelQueue(); });
+  await e.run(); await d.run();
+  const merged = await d.doc('aa-doc'), none = g.uploads().length;
+  await d.p.evaluate(() => { CONFIG.BRIDGE_MAX_BYTES = 1e6; return App.render(); });
+  await pick('לגבות גם לדרייב');
+  await until(() => g.uploads().length, 7000);
+  return { g, before, after, r, dot, rec, kept, merged, none, back: g.uploads().length };
+}
+
 /* שינוי ממכשיר אחר מגיע באמצע הקלדה */
 async function typing() {
   const g = await bridge();
@@ -274,8 +303,8 @@ async function pull() {
   return { g, same: got.updatedAt === stamp, blob: !!got.files[0].blobId };
 }
 
-const all = await Promise.all([blocked(), order(), during(), pin(), resume(), messages(), stalled(), pull(), press(), typing()]);
-const [x, o, u, n, s, m, z, l, c, y] = all;
+const all = await Promise.all([blocked(), order(), during(), pin(), resume(), messages(), stalled(), pull(), press(), typing(), local()]);
+const [x, o, u, n, s, m, z, l, c, y, h] = all;
 
 console.log('\n— קובץ אחד שאינו עולה —');
 t('הרשומות נשמרו בגיבוי למרות הקובץ', x.wrote && x.inBackup === 'aa-doc,zz-doc', x.inBackup || 'הגיבוי ריק');
@@ -308,6 +337,14 @@ console.log('\n— מה ההודעה אומרת —');
 t('סימן נסתר בסוף הכתובת אינו מפיל את הגשר', m.mark === 'ok', m.mark);
 t('דף שגיאה של גוגל אינו "אין חיבור"', !/אין חיבור/.test(m.dead) && /דף שגיאה/.test(m.dead), m.dead);
 t('וניתוק אמיתי הוא כן', /אין חיבור/.test(m.down), m.down);
+
+console.log('\n— רק בטלפון הזה —');
+t('לפני הסימון יש התראה, והיא אומרת מה אפשר לעשות', /heavy\.pdf/.test(h.before) && /רק בטלפון הזה/.test(h.before), h.before);
+t('אחרי הסימון אין התראה ואין נקודה אדומה', h.after === '' && h.dot === 0 && h.r.ok && !h.r.failed.length, h.after);
+t('הקובץ לא עלה, ונשאר במכשיר', h.none === 0 && h.kept);
+t('ופרטי המסמך כן מגובים', !!h.rec && h.rec.files.length === 0);
+t('עריכה ממכשיר אחר אינה מוחקת את הקובץ או את הסימון', h.merged.notes === 'משם' && h.merged.files.length === 1 && h.merged.files[0].localOnly === true, JSON.stringify(h.merged.files));
+t('אפשר להחזיר אותו לגיבוי', h.back === 1, String(h.back));
 
 console.log('\n— הורדה לקאש —');
 t('הקובץ ירד למכשיר השני', l.blob);

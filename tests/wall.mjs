@@ -101,6 +101,11 @@ t('נגיעה ראשונה פותחת ולא עוזבת את הקיר', (await p
 t('השורה השנייה מפנה מקום', !(await p.isVisible('.st[data-id="v1"]')));
 t('והרצועה היא רוב הרוחב', (await p.locator('.st.on').boundingBox()).width > 390 * .6);
 t('ברשימה רק מסמכים שיש להם מספר', (await p.locator('.wall-open .row').count()) === 2);
+t('הכפתור למסמכים צמוד לצילום, מעל המספרים', await p.evaluate(() => {
+  const y = s => document.querySelector(s).getBoundingClientRect();
+  return y('.wall-docs').top >= y('.wall').bottom && y('.wall-docs').bottom <= y('.wall-open .row').top && y('.wall-docs').height >= 44;
+}));
+t('ואומר כמה יש', (await p.textContent('.wall-docs')) === 'לכל 3 המסמכים', await p.textContent('.wall-docs'));
 t('מספר רגיש ממוסך', /••/.test(await p.textContent('.wall-open .row >> nth=0')));
 await p.click('.wall-open .row >> nth=0');
 t('ונגיעה מעתיקה אותו במלואו', (await p.evaluate(() => navigator.clipboard.readText())).replace(/\D/g, '') === '123456782');
@@ -115,6 +120,11 @@ await p.mouse.up();
 await wait(p);
 t('החלקה עוברת לשכן, בלי להיכנס אליו', (await p.getAttribute('.st.on', 'data-id')) === 'p3' &&
   (await p.evaluate(() => location.hash)) === '#/entities', await p.getAttribute('.st.on', 'data-id'));
+t('בלי מסמכים הכפתור מציע להוסיף', (await p.textContent('.wall-docs')) === 'הוספת מסמך');
+await p.click('.wall-docs');
+t('ופותח את ההוספה', await p.isVisible('.routes'));
+await p.keyboard.press('Escape');
+await p.waitForFunction(() => !document.querySelector('.routes'));
 await p.click('.wall-all');
 await wait(p);
 t('"לכל הקיר" מחזיר את שתי השורות', (await p.locator('.st.on').count()) === 0 && await p.isVisible('.st[data-id="v1"]'));
@@ -126,7 +136,7 @@ t('וגם Escape, והפוקוס חוזר לרצועה', await p.evaluate(() =>
 console.log('\n— מסך הישות —');
 await p.click('.st[data-id="p1"]');
 await wait(p);
-await p.click('.st.on');
+await p.click('.wall-docs');
 await p.waitForSelector('.scr-ent');
 await wait(p, 650);
 t('נגיעה שנייה נכנסת לישות', (await p.evaluate(() => location.hash)) === '#/entity/p1');

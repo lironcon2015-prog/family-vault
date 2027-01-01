@@ -293,14 +293,19 @@
       docs.forEach(function (d) {
         if (d.deleted) return;
         (d.files || []).forEach(function (f) {
-          if (f.blobId && !f.driveFileId) pending.push({ docId: d.id, file: f });
+          if (f.blobId && !f.driveFileId && !f.localOnly) pending.push({ docId: d.id, file: f });
         });
       });
 
       return pending.reduce(function (chain, item) {
         return chain.then(function () {
-          return DB.blob(item.file.blobId).then(function (rec) {
-            if (!rec) return null;
+          return Promise.all([DB.blob(item.file.blobId), DB.get('docs', item.docId)]).then(function (r) {
+            var rec = r[0];
+            /* ההרצה יכולה להימשך דקות, והסימון "רק בטלפון" חל גם על מה שכבר בתור */
+            var held = ((r[1] && r[1].files) || []).some(function (f) {
+              return f.blobId === item.file.blobId && f.localOnly;
+            });
+            if (!rec || held) return null;
             return T.uploadBlob(item.docId, item.file.name, rec.mime, rec.data)
               .then(function (driveFileId) {
                 out.sent++;

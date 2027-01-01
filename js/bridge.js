@@ -149,7 +149,8 @@
     if (blob.size > C.BRIDGE_MAX_BYTES) {
       return Promise.reject(new Error(
         'הקובץ גדול מדי לגשר (' + window.U.bytes(blob.size) + '). ' +
-        'התקרה היא ' + window.U.bytes(C.BRIDGE_MAX_BYTES) + '.'));
+        'התקרה היא ' + window.U.bytes(C.BRIDGE_MAX_BYTES) + '. ' +
+        'אפשר לבחור במסמך, ליד הקובץ, "לשמור רק בטלפון הזה"'));
     }
     return toB64(blob).then(function (data) {
       return B.call('upload', {

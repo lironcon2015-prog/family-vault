@@ -296,7 +296,7 @@ await shot('home');
 t('באריח בלוח הנכסים יש תג "התקציב"', await p.isVisible('.atile-link >> text=התקציב'));
 await classic(p, 'wall');
 await p.click('.st[data-id="e-home"]');
-t('ובקיר מספר המסמכים כולל את התקציב', /\d+ מסמכים/.test(await p.textContent('.st.on .st-c')), await p.textContent('.st.on .st-c'));
+t('ובקיר מספר המסמכים כולל את התקציב', /לכל \d+ המסמכים/.test(await p.textContent('.wall-docs')), await p.textContent('.wall-docs'));
 
 console.log('\n— מסמך במראה —');
 const before = count('A:linkDownload');

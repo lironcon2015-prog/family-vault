@@ -1347,12 +1347,21 @@
   };
 
   Screens.filesBlock = function (doc) {
+    function setLocal(f, on) {
+      DB.patchFile(doc.id, 'blobId', f.blobId, { localOnly: on }).then(function () {
+        UI.toast(on ? 'נשמר רק בטלפון הזה' : 'יעלה בגיבוי הבא');
+        window.App.render();
+        /* הרצה חדשה היא מה שמוריד את ההתראה הקיימת, או מעלה את הקובץ */
+        window.Sync.queue();
+      });
+    }
     var box = U.el('div', { class: 'files' }, U.el('div', { class: 'files-h', text: 'קבצים' }));
     (doc.files || []).forEach(function (f) {
       var row = U.el('div', { class: 'file-row' }, [
         U.icon(f.mime === 'application/pdf' ? 'i-file' : 'i-image', 20),
         U.el('span', { class: 'file-n', text: f.name }),
-        U.el('span', { class: 'file-s' }, U.bidi(U.bytes(f.size)))
+        U.el('span', { class: 'file-s' }, U.bidi(U.bytes(f.size))),
+        f.localOnly && !f.driveFileId ? U.el('span', { class: 'chip file-local', text: 'לא מגובה' }) : null
       ]);
       row.addEventListener('click', function () {
         fileRec(f).then(function (rec) { if (rec) UI.viewer(rec, f.name); });
@@ -1384,6 +1393,22 @@
           });
         });
       });
+
+      /* רק לקובץ שעוד לא עלה: לגשר אין פעולת מחיקה, ולכן סימון אחרי
+         ההעלאה היה מבטיח דבר שלא קרה. DEC-59 */
+      if (f.blobId && !f.driveFileId && !f.src) {
+        if (f.localOnly) {
+          act('לגבות גם לדרייב', 'i-cloud', function () { setLocal(f, false); });
+        } else {
+          act('לשמור רק בטלפון הזה', 'i-lock', function () {
+            UI.confirm({
+              title: 'לשמור רק בטלפון הזה', ok: 'לשמור רק כאן',
+              body: 'הקובץ לא יגובה לדרייב ולא ייפתח במכשירים אחרים. אם הטלפון יאבד או האפליקציה תימחק, ' +
+                'הקובץ יאבד. פרטי המסמך ממשיכים להיות מגובים.'
+            }).then(function (yes) { if (yes) setLocal(f, true); });
+          });
+        }
+      }
 
       act('הסרת קובץ', 'i-trash', function () {
         UI.confirm({ title: 'הסרת קובץ', body: f.name, ok: 'הסרה', danger: true })

@@ -103,6 +103,10 @@
     return n === 0 ? 'אין עדיין מסמכים' : n === 2 ? 'שני מסמכים' : U.count(n, 'מסמך אחד', 'מסמכים');
   }
 
+  function docsLabel(n) {
+    return n === 0 ? 'הוספת מסמך' : n === 1 ? 'למסמך' : n === 2 ? 'לשני המסמכים' : 'לכל ' + n + ' המסמכים';
+  }
+
   function dueOf(docs) { return E.notifiable(E.group(docs)).length; }
 
   /* סוגר את הרצועה הפתוחה. מחזיר אם הייתה כזו */
@@ -126,8 +130,7 @@
       urgent ? U.el('i', { class: 'st-dot ' + urgent }) : null,
       U.el('span', { class: 'st-f', text: e.name }),
       U.el('span', { class: 'st-v', text: e.name }),
-      U.el('span', { class: 'st-b', text: e.name }),
-      U.el('span', { class: 'st-c' }, [countText(total), U.icon('i-back', 14)])
+      U.el('span', { class: 'st-b', text: e.name })
     ]);
     return b;
   }
@@ -149,7 +152,7 @@
         }, [U.icon('i-chat', 18), U.el('span', { text: 'עוזר' })])
       ]);
     }
-    var docs = docsOf(id);
+    var docs = docsOf(id), total = docs.length + linkedCount(state.byId[id]);
     var rows = [];
     docs.forEach(function (d) {
       var f = mainField(d);
@@ -161,9 +164,12 @@
       }));
     });
     return U.el('div', { class: 'wall-open' }, [
-      rows.length ? UI.rowsCard(rows) : U.el('p', { class: 'wall-none', text: docs.length
-        ? 'אין כאן מספרים להעתקה. המסמכים עצמם בנגיעה בצילום.'
-        : 'אין כאן עדיין מסמכים. נגיעה בצילום פותחת את המסך להוספה.' }),
+      /* תמיד ראשון ותמיד באותו מקום, גם כשיש מספרים. DEC-58 */
+      U.el('button', {
+        class: 'btn wide wall-docs', type: 'button',
+        onClick: function () { if (total) location.hash = '#/entity/' + id; else Screens.addSheet(id); }
+      }, [U.el('span', { text: docsLabel(total) }), U.icon(total ? 'i-back' : 'i-plus', 18)]),
+      rows.length ? UI.rowsCard(rows) : null,
       U.el('button', { class: 'wall-all', type: 'button' }, [
         U.icon('i-back', 16), U.el('span', { text: 'לכל הקיר' })
       ])
